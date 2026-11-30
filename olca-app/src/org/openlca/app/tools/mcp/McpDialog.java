@@ -28,11 +28,11 @@ import org.openlca.app.App;
 import org.openlca.app.M;
 import org.openlca.app.db.Database;
 import org.openlca.app.rcp.images.Icon;
-import org.openlca.app.tools.mcp.McpService.ToolCall;
 import org.openlca.app.util.Controls;
 import org.openlca.app.util.MsgBox;
 import org.openlca.app.util.UI;
 import org.openlca.app.viewers.tables.Tables;
+import org.openlca.mcp.ToolCallEvent;
 
 /// A dialog for starting and stopping the MCP server. In contrast to the IPC
 /// dialog, the server keeps running when the dialog is closed; when the
@@ -50,8 +50,8 @@ public class McpDialog extends FormDialog {
 	private Label statusLabel;
 	private TableViewer callTable;
 
-	private final List<ToolCall> calls = new ArrayList<>();
-	private final Consumer<ToolCall> callListener = this::onToolCall;
+	private final List<ToolCallEvent> calls = new ArrayList<>();
+	private final Consumer<ToolCallEvent> callListener = this::onToolCall;
 	private McpService service;
 	private Display display;
 
@@ -185,7 +185,7 @@ public class McpDialog extends FormDialog {
 	}
 
 	/// Called from the server threads; dispatches the update to the UI thread.
-	private void onToolCall(ToolCall call) {
+	private void onToolCall(ToolCallEvent call) {
 		if (display == null || display.isDisposed())
 			return;
 		display.asyncExec(() -> {
@@ -233,7 +233,7 @@ public class McpDialog extends FormDialog {
 
 		@Override
 		public Image getColumnImage(Object obj, int col) {
-			if (col != 2 || !(obj instanceof ToolCall call))
+			if (col != 2 || !(obj instanceof ToolCallEvent call))
 				return null;
 			return call.isError()
 					? Icon.ERROR.get()
@@ -242,7 +242,7 @@ public class McpDialog extends FormDialog {
 
 		@Override
 		public String getColumnText(Object obj, int col) {
-			if (!(obj instanceof ToolCall call))
+			if (!(obj instanceof ToolCallEvent call))
 				return null;
 			return switch (col) {
 				case 0 -> TIME.format(call.time());
