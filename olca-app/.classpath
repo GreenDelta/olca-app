@@ -83,6 +83,7 @@
 	<classpathentry exported="true" kind="lib" path="libs/olca-io-2.7.2-SNAPSHOT.jar"/>
 	<classpathentry exported="true" kind="lib" path="libs/olca-ipc-2.7.2-SNAPSHOT.jar"/>
 	<classpathentry exported="true" kind="lib" path="libs/olca-license-0.0.2.jar"/>
+	<classpathentry exported="true" kind="lib" path="libs/olca-mcp-2.7.2-SNAPSHOT.jar"/>
 	<classpathentry exported="true" kind="lib" path="libs/olca-native-0.0.2.jar"/>
 	<classpathentry exported="true" kind="lib" path="libs/olca-proto-2.0.2.jar"/>
 	<classpathentry exported="true" kind="lib" path="libs/olca-proto-io-2.7.2-SNAPSHOT.jar"/>
