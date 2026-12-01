@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.function.Consumer;
 
 import org.openlca.app.db.Libraries;
+import org.openlca.commons.Res;
 import org.openlca.core.database.IDatabase;
 import org.openlca.core.library.reader.LibReaderRegistry;
 import org.openlca.mcp.McpServer;
@@ -48,33 +49,32 @@ public final class McpService {
 		}
 	}
 
-	/// Starts a new MCP server for the given database and port. Throws an
-	/// exception if a server is already running or the server could not be
+	/// Starts a new MCP server for the given database and port. Returns an
+	/// error if a server is already running or the server could not be
 	/// started.
-	public static synchronized McpService start(
+	public static synchronized Res<McpService> start(
 		IDatabase db, int port, DataSync sync
-	) throws Exception {
+	) {
 		if (current != null)
-			throw new IllegalStateException(
+			return Res.error(
 				"an MCP server is already running on port " + current.port());
 		// the library readers for calculations; we own them and dispose them
 		// when the server is stopped
 		var libraries = Libraries.readersForCalculation().orElse(null);
-		try {
-			var server = McpServer.of(db)
-				.withPort(port)
-				.withSync(sync)
-				.withLibraries(libraries)
-				.withExtensions(AppMcpExtensions.all())
-				.start();
-			current = new McpService(server, libraries);
-			return current;
-		} catch (Exception e) {
+		var res = McpServer.of(db)
+			.withPort(port)
+			.withSync(sync)
+			.withLibraries(libraries)
+			.withExtensions(AppMcpExtensions.all())
+			.start();
+		if (res.isError()) {
 			if (libraries != null) {
 				libraries.dispose();
 			}
-			throw e;
+			return res.castError();
 		}
+		current = new McpService(res.value(), libraries);
+		return Res.ok(current);
 	}
 
 	/// Returns the currently running server, if any.

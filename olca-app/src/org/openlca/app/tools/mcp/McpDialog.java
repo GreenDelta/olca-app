@@ -152,19 +152,15 @@ public class McpDialog extends FormDialog {
 			return;
 		}
 		var sync = new AppDataSync(display);
-		var error = new Exception[1];
-		App.exec(M.StartServerDots, () -> {
-			try {
-				service = McpService.start(db, port, sync);
-			} catch (Exception e) {
-				error[0] = e;
-			}
-		});
-		if (error[0] != null || service == null) {
-			MsgBox.error(M.FailedToStartMcpServer, error[0]);
-			service = null;
+		var res = App.exec(M.StartServerDots,
+				() -> McpService.start(db, port, sync));
+		if (res == null) // the error was already reported by App.exec
+			return;
+		if (res.isError()) {
+			MsgBox.error(M.FailedToStartMcpServer, res.error());
 			return;
 		}
+		service = res.value();
 		calls.clear();
 		callTable.refresh();
 		service.addListener(callListener);

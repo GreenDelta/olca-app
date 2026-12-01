@@ -112,39 +112,33 @@ public class IpcDialog extends FormDialog {
 					.withPort(port);
 			Libraries.readersForCalculation().ifPresent(builder::withLibraries);
 			var config = builder.get();
-			var grpc = grpcCheck.getSelection();
-			App.exec(
-					M.StartServerDots,
-					() -> {
-						if (grpc) {
-							grpcServer = new org.openlca.proto.io.server.Server(config);
-							new Thread(() -> grpcServer.start()).start();
-						} else {
-							server = new Server(config).withDefaultHandlers();
-							server.start();
-						}
-					},
-					() -> {
-						log.info("Started IPC server @{}", port);
-						portText.setEnabled(false);
-						var image = PlatformUI.getWorkbench()
-								.getSharedImages()
-								.getImage(ISharedImages.IMG_ELCL_STOP);
-						button.setImage(image);
-						grpcCheck.setEnabled(false);
-						statusLabel.setText(M.StopIPCInfo);
-						statusLabel.getParent().requestLayout();
-					});
+			if (grpcCheck.getSelection()) {
+				grpcServer = new org.openlca.proto.io.server.Server(config);
+				new Thread(() -> grpcServer.start()).start();
+			} else {
+				var ipc = new Server(config).withDefaultHandlers();
+				var res = App.exec(M.StartServerDots, ipc::start);
+				if (res == null || res.isError()) {
+					// a `null` result was already reported by App.exec
+					if (res != null) {
+						MsgBox.error(M.FailedToStartIpcServer, res.error());
+					}
+					config.dispose();
+					return;
+				}
+				server = ipc;
+			}
+			log.info("Started IPC server @{}", port);
+			portText.setEnabled(false);
+			var image = PlatformUI.getWorkbench()
+					.getSharedImages()
+					.getImage(ISharedImages.IMG_ELCL_STOP);
+			button.setImage(image);
+			grpcCheck.setEnabled(false);
+			statusLabel.setText(M.StopIPCInfo);
+			statusLabel.getParent().requestLayout();
 		} catch (Exception e) {
 			MsgBox.error(M.FailedToStartIpcServer, e);
-			if (server != null) {
-				try {
-					server.stop();
-				} catch (Exception ex) {
-					log.error("Failed to stop IPC server", ex);
-				}
-			}
-			server = null;
 		}
 	}
 
