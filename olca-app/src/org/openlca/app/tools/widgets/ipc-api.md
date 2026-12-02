@@ -44,7 +44,8 @@ Data sets of the types `Project`, `ImpactMethod`, `ImpactCategory`,
 A calculation is scheduled and returns a result state immediately. Poll the
 state until `isReady` is `true` (or `error` is set); then get the results. The
 `@id` of the state is the ID of the result. Dispose a result when it is not
-needed anymore.
+needed anymore. Results that were not accessed for 30 minutes are disposed
+automatically, and all results are disposed when the server is stopped.
 
 | Method | Parameters | Result |
 |---|---|---|

@@ -139,7 +139,7 @@ public class IpcDialog extends FormDialog {
 					if (res != null) {
 						MsgBox.error(M.FailedToStartIpcServer, res.error());
 					}
-					config.dispose();
+					ipc.stop(); // also disposes the configuration
 					return;
 				}
 				server = ipc;

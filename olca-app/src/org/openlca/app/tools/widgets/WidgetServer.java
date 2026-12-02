@@ -4,7 +4,6 @@ import org.openlca.app.rcp.Workspace;
 import org.openlca.commons.Res;
 import org.openlca.core.database.IDatabase;
 import org.openlca.core.library.reader.LibReaderRegistry;
-import org.openlca.core.services.JsonResultService;
 import org.openlca.core.services.ServerConfig;
 import org.openlca.ipc.Cache;
 import org.openlca.ipc.RpcDispatcher;
@@ -27,6 +26,11 @@ import org.openlca.mcp.McpEndpoint;
 ///      /mcp                  -> the MCP endpoint, if started with MCP
 /// ```
 public final class WidgetServer {
+
+	/// Results that were not accessed for this time (in minutes) are disposed
+	/// automatically, as widgets often do not dispose their results, e.g. when
+	/// they are reloaded.
+	private static final int RESULT_TIMEOUT = 30;
 
 	private final Server ipc;
 	private final int port;
@@ -57,6 +61,7 @@ public final class WidgetServer {
 			.withHost("127.0.0.1")
 			.withReadOnly(readOnly)
 			.withLibraries(libraries)
+			.withTimeout(RESULT_TIMEOUT)
 			.get();
 		var ipc = new Server(config)
 			.withServlet("/widgets/*", new WidgetServlet());
@@ -64,8 +69,7 @@ public final class WidgetServer {
 		// we only register the data and result methods: `runtime/shutdown`
 		// would close the database of the application, and `export/json-ld`
 		// writes files at arbitrary locations
-		var context = new HandlerContext(
-			ipc, config, JsonResultService.of(config), new Cache());
+		var context = new HandlerContext(ipc, config, ipc.results(), new Cache());
 		ipc.register(new DataHandler(context));
 		ipc.register(new ResultHandler(context));
 
@@ -74,7 +78,7 @@ public final class WidgetServer {
 			try {
 				server.mcp = mcp.withExtension(new WidgetTools(server)).build();
 			} catch (Exception e) {
-				config.dispose();
+				ipc.stop(); // also disposes the configuration
 				return Res.error("failed to create the MCP endpoint", e);
 			}
 			ipc.withServlet(McpEndpoint.PATH, server.mcp.servlet());
