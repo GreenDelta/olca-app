@@ -35,6 +35,8 @@ public class IpcDialog extends FormDialog {
 	private Button button;
 	private Label statusLabel;
 	private Button grpcCheck;
+	private Button browserCheck;
+	private Button networkCheck;
 
 	private Server server;
 	private org.openlca.proto.io.server.Server grpcServer;
@@ -66,7 +68,7 @@ public class IpcDialog extends FormDialog {
 
 	@Override
 	protected Point getInitialSize() {
-		return new Point(500, 300);
+		return new Point(500, 350);
 	}
 
 	@Override
@@ -95,6 +97,16 @@ public class IpcDialog extends FormDialog {
 		UI.filler(comp, tk);
 		grpcCheck = UI.button(comp, tk, M.StartAsGrpcServiceExperimental,
 				SWT.CHECK);
+		UI.filler(comp, tk);
+
+		// access options of the IPC server
+		UI.filler(comp, tk);
+		browserCheck = UI.checkbox(comp, tk, "Allow browser access");
+		UI.filler(comp, tk);
+		UI.filler(comp, tk);
+		networkCheck = UI.checkbox(comp, tk, "Share in network");
+		UI.filler(comp, tk);
+		Controls.onSelect(grpcCheck, _ -> setOptionsEnabled(true));
 
 		// status text and grpc check
 		var statComp = UI.composite(body, tk);
@@ -109,7 +121,11 @@ public class IpcDialog extends FormDialog {
 			int port = Integer.parseInt(portText.getText());
 			var builder = ServerConfig.defaultOf(Database.get())
 					.withDataDir(Workspace.dataDir())
-					.withPort(port);
+					.withPort(port)
+					.withBrowserAccess(browserCheck.getSelection());
+			if (!networkCheck.getSelection()) {
+				builder.withHost("127.0.0.1");
+			}
 			Libraries.readersForCalculation().ifPresent(builder::withLibraries);
 			var config = builder.get();
 			if (grpcCheck.getSelection()) {
@@ -135,11 +151,20 @@ public class IpcDialog extends FormDialog {
 					.getImage(ISharedImages.IMG_ELCL_STOP);
 			button.setImage(image);
 			grpcCheck.setEnabled(false);
+			setOptionsEnabled(false);
 			statusLabel.setText(M.StopIPCInfo);
 			statusLabel.getParent().requestLayout();
 		} catch (Exception e) {
 			MsgBox.error(M.FailedToStartIpcServer, e);
 		}
+	}
+
+	/// Enables or disables the access options of the IPC server. They are
+	/// disabled while a server is running, and they are not used for gRPC.
+	private void setOptionsEnabled(boolean enabled) {
+		boolean ipc = enabled && !grpcCheck.getSelection();
+		browserCheck.setEnabled(ipc);
+		networkCheck.setEnabled(ipc);
 	}
 
 	private void onStop() {
@@ -161,6 +186,7 @@ public class IpcDialog extends FormDialog {
 						portText.setEnabled(true);
 						button.setImage(Icon.RUN.get());
 						grpcCheck.setEnabled(true);
+						setOptionsEnabled(true);
 						statusLabel.setText(M.StartIPCInfo);
 						statusLabel.getParent().requestLayout();
 					});

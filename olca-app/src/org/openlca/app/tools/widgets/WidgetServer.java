@@ -17,7 +17,9 @@ import org.openlca.mcp.McpEndpoint;
 /// A server for widgets: an IPC server that also serves the widget files
 /// under `/widgets/{id}/` and, optionally, the MCP endpoint with the widget
 /// tools under `/mcp`. All runs on the same port, and the server is only
-/// bound to the loopback interface.
+/// bound to the loopback interface. Only the widget pages of the server can
+/// call the IPC methods from a browser; requests of other web pages are
+/// rejected.
 ///
 /// ```
 /// GET  /widgets/{id}/{path}  -> the files of the widgets
@@ -52,11 +54,11 @@ public final class WidgetServer {
 		var config = ServerConfig.defaultOf(db)
 			.withDataDir(Workspace.dataDir())
 			.withPort(port)
+			.withHost("127.0.0.1")
 			.withReadOnly(readOnly)
 			.withLibraries(libraries)
 			.get();
 		var ipc = new Server(config)
-			.withHost("127.0.0.1")
 			.withServlet("/widgets/*", new WidgetServlet());
 
 		// we only register the data and result methods: `runtime/shutdown`
