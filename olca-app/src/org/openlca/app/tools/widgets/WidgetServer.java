@@ -5,6 +5,7 @@ import org.openlca.app.tools.widgets.mcp.WidgetTools;
 import org.openlca.commons.Res;
 import org.openlca.core.database.IDatabase;
 import org.openlca.core.library.reader.LibReaderRegistry;
+import org.openlca.core.services.DataSync;
 import org.openlca.core.services.ServerConfig;
 import org.openlca.ipc.RpcDispatcher;
 import org.openlca.ipc.Server;
@@ -49,11 +50,13 @@ public final class WidgetServer {
 	///                  rejected
 	/// @param libraries the library readers; can be `null`. Note that they
 	///                  are disposed when the server is stopped.
+	/// @param sync      synchronizes data changes of the IPC methods with the
+	///                  application, e.g. with open editors; can be `null`
 	/// @param mcp       the MCP endpoint to which the widget tools are added;
 	///                  can be `null`, then the server runs without MCP
 	public static Res<WidgetServer> start(
 		IDatabase db, int port, boolean readOnly,
-		LibReaderRegistry libraries, McpEndpoint.Builder mcp
+		LibReaderRegistry libraries, DataSync sync, McpEndpoint.Builder mcp
 	) {
 		var config = ServerConfig.defaultOf(db)
 			.withDataDir(Workspace.dataDir())
@@ -69,7 +72,7 @@ public final class WidgetServer {
 		// we only register the data and result methods: `runtime/shutdown`
 		// would close the database of the application, and `export/json-ld`
 		// writes files at arbitrary locations
-		var context = new HandlerContext(ipc, config, ipc.results());
+		var context = new HandlerContext(ipc, config, ipc.results(), sync);
 		ipc.register(new DataHandler(context));
 		ipc.register(new ResultHandler(context));
 

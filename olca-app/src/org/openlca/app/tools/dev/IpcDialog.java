@@ -1,5 +1,7 @@
 package org.openlca.app.tools.dev;
 
+import java.util.function.Consumer;
+
 import org.eclipse.jface.dialogs.IDialogConstants;
 import org.eclipse.jface.window.Window;
 import org.eclipse.swt.SWT;
@@ -15,14 +17,17 @@ import org.eclipse.ui.forms.FormDialog;
 import org.eclipse.ui.forms.IManagedForm;
 import org.openlca.app.App;
 import org.openlca.app.M;
+import org.openlca.app.db.AppDataSync;
 import org.openlca.app.db.Database;
 import org.openlca.app.db.Libraries;
 import org.openlca.app.rcp.Workspace;
 import org.openlca.app.rcp.images.Icon;
+import org.openlca.app.tools.CallTable;
 import org.openlca.app.util.Controls;
 import org.openlca.app.util.MsgBox;
 import org.openlca.app.util.UI;
 import org.openlca.core.services.ServerConfig;
+import org.openlca.ipc.RpcCallEvent;
 import org.openlca.ipc.Server;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,7 +42,9 @@ public class IpcDialog extends FormDialog {
 	private Button grpcCheck;
 	private Button browserCheck;
 	private Button networkCheck;
+	private CallTable callTable;
 
+	private final Consumer<RpcCallEvent> callListener = this::onCall;
 	private Server server;
 	private org.openlca.proto.io.server.Server grpcServer;
 
@@ -68,7 +75,7 @@ public class IpcDialog extends FormDialog {
 
 	@Override
 	protected Point getInitialSize() {
-		return new Point(500, 350);
+		return new Point(600, 550);
 	}
 
 	@Override
@@ -108,12 +115,13 @@ public class IpcDialog extends FormDialog {
 		UI.filler(comp, tk);
 		Controls.onSelect(grpcCheck, _ -> setOptionsEnabled(true));
 
-		// status text and grpc check
-		var statComp = UI.composite(body, tk);
-		UI.gridData(statComp, true, true);
-		UI.gridLayout(statComp, 1);
-		statusLabel = UI.label(statComp, tk, M.StartIPCInfo, SWT.WRAP);
-		UI.gridData(statusLabel, true, true);
+		// status text
+		statusLabel = UI.label(body, tk, M.StartIPCInfo, SWT.WRAP);
+		UI.gridData(statusLabel, true, false).widthHint = 500;
+
+		// the IPC calls; not available for gRPC
+		UI.label(body, tk, "Calls");
+		callTable = new CallTable(body);
 	}
 
 	private void onStart() {
@@ -132,7 +140,8 @@ public class IpcDialog extends FormDialog {
 				grpcServer = new org.openlca.proto.io.server.Server(config);
 				new Thread(() -> grpcServer.start()).start();
 			} else {
-				var ipc = new Server(config).withDefaultHandlers();
+				var sync = new AppDataSync(getShell().getDisplay());
+				var ipc = new Server(config).withDefaultHandlers(sync);
 				var res = App.exec(M.StartServerDots, ipc::start);
 				if (res == null || res.isError()) {
 					// a `null` result was already reported by App.exec
@@ -143,6 +152,8 @@ public class IpcDialog extends FormDialog {
 					return;
 				}
 				server = ipc;
+				callTable.clear();
+				ipc.dispatcher().addListener(callListener);
 			}
 			log.info("Started IPC server @{}", port);
 			portText.setEnabled(false);
@@ -165,6 +176,12 @@ public class IpcDialog extends FormDialog {
 		boolean ipc = enabled && !grpcCheck.getSelection();
 		browserCheck.setEnabled(ipc);
 		networkCheck.setEnabled(ipc);
+	}
+
+	/// Called from the server threads; the table updates itself in the UI
+	/// thread.
+	private void onCall(RpcCallEvent call) {
+		callTable.add(call.time(), call.method(), call.isError(), call.millis());
 	}
 
 	private void onStop() {

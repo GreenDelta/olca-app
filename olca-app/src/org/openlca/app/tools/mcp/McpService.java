@@ -11,10 +11,10 @@ import org.openlca.app.tools.widgets.WidgetServer;
 import org.openlca.commons.Res;
 import org.openlca.core.database.IDatabase;
 import org.openlca.core.library.reader.LibReaderRegistry;
+import org.openlca.core.services.DataSync;
 import org.openlca.mcp.McpEndpoint;
 import org.openlca.mcp.McpServer;
 import org.openlca.mcp.ToolCallEvent;
-import org.openlca.mcp.tools.DataSync;
 
 /// Manages the MCP server of the openLCA application. The server itself is
 /// implemented in the module `olca-mcp`; this class adds what the application
@@ -90,7 +90,7 @@ public final class McpService {
 
 		Res<McpService> res;
 		if (withWidgets) {
-			res = WidgetServer.start(db, port, readOnly, libraries, mcp)
+			res = WidgetServer.start(db, port, readOnly, libraries, sync, mcp)
 				.then(server -> Res.ok(new McpService(server.mcp(), port,
 					readOnly, server::stop, server, libraries)));
 		} else {

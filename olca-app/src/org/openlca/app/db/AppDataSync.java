@@ -1,4 +1,4 @@
-package org.openlca.app.tools.mcp;
+package org.openlca.app.db;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -9,14 +9,14 @@ import org.openlca.app.App;
 import org.openlca.app.AppContext;
 import org.openlca.app.navigation.Navigator;
 import org.openlca.core.model.descriptors.RootDescriptor;
-import org.openlca.mcp.tools.DataSync;
+import org.openlca.core.services.DataSync;
 import org.slf4j.LoggerFactory;
 
-/// Synchronizes the changes of agents with the openLCA application: it evicts
-/// the application caches, refreshes the navigation, and takes care of open
-/// editors. Tool calls run in background threads of the server, so all UI
-/// operations are dispatched to the UI thread.
-class AppDataSync implements DataSync {
+/// Synchronizes the data changes of servers (MCP and IPC) with the openLCA
+/// application: it evicts the application caches, refreshes the navigation,
+/// and takes care of open editors. Requests run in background threads of the
+/// servers, so all UI operations are dispatched to the UI thread.
+public class AppDataSync implements DataSync {
 
 	/// Delay for collecting multiple changes into one navigation refresh.
 	private static final int REFRESH_DELAY_MS = 500;
@@ -24,7 +24,7 @@ class AppDataSync implements DataSync {
 	private final Display display;
 	private final AtomicBoolean refreshScheduled = new AtomicBoolean(false);
 
-	AppDataSync(Display display) {
+	public AppDataSync(Display display) {
 		this.display = display;
 	}
 
@@ -93,7 +93,7 @@ class AppDataSync implements DataSync {
 				fn.run();
 			} catch (Exception e) {
 				LoggerFactory.getLogger(getClass())
-						.error("failed to sync MCP data change with UI", e);
+						.error("failed to sync data change with UI", e);
 			}
 		});
 		return true;
