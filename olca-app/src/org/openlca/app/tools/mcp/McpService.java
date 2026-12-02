@@ -82,24 +82,20 @@ public final class McpService {
 		// the library readers for calculations; we own them and dispose them
 		// when the server is stopped
 		var libraries = Libraries.readersForCalculation().orElse(null);
+		var mcp = McpEndpoint.of(db)
+			.withSync(sync)
+			.withReadOnly(readOnly)
+			.withLibraries(libraries)
+			.withExtensions(AppMcpExtensions.all());
 
 		Res<McpService> res;
 		if (withWidgets) {
-			var mcp = McpEndpoint.of(db)
-				.withSync(sync)
-				.withReadOnly(readOnly)
-				.withLibraries(libraries)
-				.withExtensions(AppMcpExtensions.all());
 			res = WidgetServer.start(db, port, readOnly, libraries, mcp)
 				.then(server -> Res.ok(new McpService(server.mcp(), port,
 					readOnly, server::stop, server, libraries)));
 		} else {
-			res = McpServer.of(db)
+			res = McpServer.of(mcp)
 				.withPort(port)
-				.withSync(sync)
-				.withReadOnly(readOnly)
-				.withLibraries(libraries)
-				.withExtensions(AppMcpExtensions.all())
 				.start()
 				.then(server -> Res.ok(new McpService(server.endpoint(), port,
 					readOnly, server::stop, null, libraries)));
