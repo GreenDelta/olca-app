@@ -1,0 +1,27 @@
+{
+  "name": "add_widget_library",
+  "description": "Downloads a JavaScript or CSS library into the libs folder of the widget and registers it in widget.json. Only https URLs of npm packages with an exact version from cdn.jsdelivr.net/npm, unpkg.com, or cdnjs.cloudflare.com are allowed.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "widget_id": {
+        "type": "string"
+      },
+      "url": {
+        "type": "string",
+        "description": "The URL of the library file, e.g. https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"
+      },
+      "path": {
+        "type": "string",
+        "description": "Optional target path in the libs folder, e.g. libs/katex/katex.min.css; default: libs/<file name of the URL>"
+      }
+    },
+    "required": [
+      "widget_id",
+      "url"
+    ]
+  },
+  "annotations": {
+    "openWorldHint": true
+  }
+}

@@ -1,11 +1,11 @@
 package org.openlca.app.tools.widgets;
 
 import org.openlca.app.rcp.Workspace;
+import org.openlca.app.tools.widgets.mcp.WidgetTools;
 import org.openlca.commons.Res;
 import org.openlca.core.database.IDatabase;
 import org.openlca.core.library.reader.LibReaderRegistry;
 import org.openlca.core.services.ServerConfig;
-import org.openlca.ipc.Cache;
 import org.openlca.ipc.RpcDispatcher;
 import org.openlca.ipc.Server;
 import org.openlca.ipc.handlers.DataHandler;
@@ -69,7 +69,7 @@ public final class WidgetServer {
 		// we only register the data and result methods: `runtime/shutdown`
 		// would close the database of the application, and `export/json-ld`
 		// writes files at arbitrary locations
-		var context = new HandlerContext(ipc, config, ipc.results(), new Cache());
+		var context = new HandlerContext(ipc, config, ipc.results());
 		ipc.register(new DataHandler(context));
 		ipc.register(new ResultHandler(context));
 
@@ -111,8 +111,8 @@ public final class WidgetServer {
 		return mcp;
 	}
 
-	/// The dispatcher of the IPC methods, e.g. for testing calls directly.
-	RpcDispatcher dispatcher() {
+	/// The dispatcher of the IPC methods, e.g. for calling them directly.
+	public RpcDispatcher dispatcher() {
 		return ipc.dispatcher();
 	}
 

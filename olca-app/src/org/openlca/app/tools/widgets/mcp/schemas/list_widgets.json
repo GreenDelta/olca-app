@@ -1,0 +1,10 @@
+{
+  "name": "list_widgets",
+  "description": "Lists the widgets with their files and URLs.",
+  "inputSchema": {
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true
+  }
+}

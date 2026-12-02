@@ -1,0 +1,23 @@
+{
+  "name": "read_widget_file",
+  "description": "Returns the content of a text file of a widget.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "widget_id": {
+        "type": "string"
+      },
+      "path": {
+        "type": "string",
+        "description": "The path relative to the widget folder, e.g. index.html"
+      }
+    },
+    "required": [
+      "widget_id",
+      "path"
+    ]
+  },
+  "annotations": {
+    "readOnlyHint": true
+  }
+}

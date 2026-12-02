@@ -1,0 +1,20 @@
+{
+  "name": "call_ipc",
+  "description": "Calls an IPC method like a widget would do and returns the result, e.g. to see the structure of the data before writing code for it. Large results are truncated.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "method": {
+        "type": "string",
+        "description": "The method, e.g. data/get/descriptors"
+      },
+      "params": {
+        "type": "object",
+        "description": "The parameters, e.g. {\"@type\": \"ProductSystem\"}"
+      }
+    },
+    "required": [
+      "method"
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "name": "get_ipc_api",
+  "description": "Describes the IPC methods (JSON-RPC) with which a widget gets its data from openLCA.",
+  "inputSchema": {
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true
+  }
+}

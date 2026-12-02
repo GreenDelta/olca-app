@@ -1,0 +1,25 @@
+{
+  "name": "write_widget_file",
+  "description": "Creates or overwrites a text file of a widget, e.g. index.html, app.js, or style.css. The widget is reloaded in openLCA.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "widget_id": {
+        "type": "string"
+      },
+      "path": {
+        "type": "string",
+        "description": "The path relative to the widget folder, e.g. index.html"
+      },
+      "content": {
+        "type": "string",
+        "description": "The complete content of the file."
+      }
+    },
+    "required": [
+      "widget_id",
+      "path",
+      "content"
+    ]
+  }
+}

@@ -1,4 +1,4 @@
-package org.openlca.app.tools.widgets;
+package org.openlca.app.tools.widgets.mcp;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -11,16 +11,16 @@ import java.util.Set;
 
 import org.openlca.commons.Res;
 
-/// Downloads JavaScript and CSS libraries for widgets. Only https URLs of npm
-/// packages from a few CDNs are allowed. Note that this only ensures where a
-/// library comes from, not that it can be trusted.
-final class LibraryDownload {
+/// Downloads JavaScript and CSS libraries for widgets from CDNs. Only https
+/// URLs of npm packages from a few CDNs are allowed. Note that this only
+/// ensures where a library comes from, not that it can be trusted.
+final class CdnDownload {
 
 	private static final Set<String> HOSTS = Set.of(
 		"cdn.jsdelivr.net", "unpkg.com", "cdnjs.cloudflare.com");
 	private static final int MAX_SIZE = 20 * 1024 * 1024;
 
-	private LibraryDownload() {
+	private CdnDownload() {
 	}
 
 	/// Checks if a library can be downloaded from the given URL.
