@@ -1,0 +1,30 @@
+{
+  "name": "edit_widget_file",
+  "description": "Replaces a text in a file of a widget, e.g. to change a function in app.js, without writing the complete file. old_text must occur exactly once in the file; include enough surrounding lines to make it unique. The widget is reloaded in openLCA. Prefer this tool over write_widget_file for changes of existing files.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "widget_id": {
+        "type": "string"
+      },
+      "path": {
+        "type": "string",
+        "description": "The path relative to the widget folder, e.g. app.js"
+      },
+      "old_text": {
+        "type": "string",
+        "description": "The exact text to replace, including whitespace and line breaks."
+      },
+      "new_text": {
+        "type": "string",
+        "description": "The new text; can be empty to delete old_text."
+      }
+    },
+    "required": [
+      "widget_id",
+      "path",
+      "old_text",
+      "new_text"
+    ]
+  }
+}

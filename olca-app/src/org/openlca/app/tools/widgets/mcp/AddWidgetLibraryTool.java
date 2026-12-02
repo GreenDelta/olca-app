@@ -15,8 +15,9 @@ import org.openlca.mcp.tools.ToolResults;
 
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 
-/// Downloads a JavaScript or CSS library into the `libs` folder of a widget
-/// and registers it in the `widget.json` file (see [CdnDownload]).
+/// Downloads a file of a library into the `libs` folder of a widget and
+/// registers it in the `widget.json` file (see [CdnDownload]). This can be a
+/// JavaScript or CSS file, but also another file of a package, e.g. a font.
 class AddWidgetLibraryTool implements McpTool {
 
 	@Override

@@ -1,6 +1,6 @@
 {
   "name": "write_widget_file",
-  "description": "Creates or overwrites a text file of a widget, e.g. index.html, app.js, or style.css. The widget is reloaded in openLCA.",
+  "description": "Creates or overwrites a text file of a widget, e.g. index.html, app.js, or style.css. The widget is reloaded in openLCA. Use it for new files and keep each file below about 30 KB, as larger contents can be truncated by your output limit; split larger widgets into several files. Use edit_widget_file to change existing files.",
   "inputSchema": {
     "type": "object",
     "properties": {
