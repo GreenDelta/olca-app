@@ -4,9 +4,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.security.MessageDigest;
 import java.time.Duration;
-import java.util.HexFormat;
 import java.util.Set;
 
 import org.openlca.commons.Res;
@@ -87,15 +85,5 @@ final class CdnDownload {
 			? message + "; redirected to " + location
 				+ ", use a URL with an exact version"
 			: message;
-	}
-
-	/// Returns the SHA-256 hash of the given data as hex string.
-	static String sha256(byte[] data) {
-		try {
-			var digest = MessageDigest.getInstance("SHA-256").digest(data);
-			return HexFormat.of().formatHex(digest);
-		} catch (Exception e) {
-			throw new IllegalStateException("SHA-256 is not available", e);
-		}
 	}
 }

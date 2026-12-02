@@ -1,6 +1,5 @@
 package org.openlca.app.tools.widgets.mcp;
 
-import org.openlca.app.tools.widgets.WidgetEditor;
 import org.openlca.app.tools.widgets.WidgetServer;
 import org.openlca.app.tools.widgets.Widgets;
 import org.openlca.mcp.tools.McpTool;
@@ -30,9 +29,9 @@ class CreateWidgetTool implements McpTool {
 		if (res.isError())
 			return ToolResults.error(res.error());
 		var widget = res.value();
-		var url = server.urlOf(widget);
-		WidgetEditor.open(widget, url);
+		server.open(widget);
 		return ToolResults.text("created widget " + widget.id()
-			+ " with the files widget.json, index.html, and libs/; URL: " + url);
+			+ " with the files widget.json, index.html, and libs/; URL: "
+			+ server.urlOf(widget));
 	}
 }

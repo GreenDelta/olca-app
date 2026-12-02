@@ -5,7 +5,8 @@ import java.util.Optional;
 import org.openlca.app.db.Libraries;
 import org.openlca.app.tools.CallHistory;
 import org.openlca.app.tools.CallHistory.Call;
-import org.openlca.app.tools.widgets.WidgetServer;
+import org.openlca.app.tools.widgets.WidgetService;
+import org.openlca.app.tools.widgets.mcp.WidgetTools;
 import org.openlca.commons.Res;
 import org.openlca.core.database.IDatabase;
 import org.openlca.core.library.reader.LibReaderRegistry;
@@ -28,25 +29,21 @@ public final class McpService {
 
 	private static McpService current;
 
-	private final McpEndpoint endpoint;
-	private final int port;
+	private final McpServer server;
 	private final boolean readOnly;
-	private final Runnable stopServer;
-	private final WidgetServer widgetServer;
+	private final boolean withWidgetTools;
 	private final LibReaderRegistry libraries;
 	private final CallHistory history = new CallHistory();
 
 	private McpService(
-		McpEndpoint endpoint, int port, boolean readOnly, Runnable stopServer,
-		WidgetServer widgetServer, LibReaderRegistry libraries
+		McpServer server, boolean readOnly, boolean withWidgetTools,
+		LibReaderRegistry libraries
 	) {
-		this.endpoint = endpoint;
-		this.port = port;
+		this.server = server;
 		this.readOnly = readOnly;
-		this.stopServer = stopServer;
-		this.widgetServer = widgetServer;
+		this.withWidgetTools = withWidgetTools;
 		this.libraries = libraries;
-		endpoint.addListener(this::record);
+		server.addListener(this::record);
 	}
 
 	private void record(ToolCallEvent e) {
@@ -57,15 +54,14 @@ public final class McpService {
 	/// error if a server is already running or the server could not be
 	/// started.
 	///
-	/// @param readOnly    if `true`, the tools and IPC methods that change
-	///                    data are not available
-	/// @param withWidgets if `true`, the MCP endpoint is mounted into a
-	///                    [WidgetServer] that also serves the IPC protocol and
-	///                    the widgets on the same port, and the widget tools
-	///                    are added
+	/// @param readOnly        if `true`, the tools and IPC methods that
+	///                        change data are not available for the agent
+	/// @param withWidgetTools if `true`, the widget tools are added; they work
+	///                        with the widget server of the application (see
+	///                        [WidgetService]), which is started if needed
 	public static synchronized Res<McpService> start(
 		IDatabase db, int port, DataSync sync,
-		boolean readOnly, boolean withWidgets
+		boolean readOnly, boolean withWidgetTools
 	) {
 		if (current != null)
 			return Res.error(
@@ -78,20 +74,22 @@ public final class McpService {
 			.withReadOnly(readOnly)
 			.withLibraries(libraries)
 			.withExtensions(AppMcpExtensions.all());
-
-		Res<McpService> res;
-		if (withWidgets) {
-			res = WidgetServer.start(db, port, readOnly, libraries, sync, mcp)
-				.then(server -> Res.ok(new McpService(server.mcp(), port,
-					readOnly, server::stop, server, libraries)));
-		} else {
-			res = McpServer.of(mcp)
-				.withPort(port)
-				.start()
-				.then(server -> Res.ok(new McpService(server.endpoint(), port,
-					readOnly, server::stop, null, libraries)));
+		if (withWidgetTools) {
+			var widgets = WidgetService.getOrStart(db);
+			if (widgets.isError()) {
+				if (libraries != null) {
+					libraries.dispose();
+				}
+				return widgets.castError();
+			}
+			mcp.withExtension(new WidgetTools(widgets.value(), readOnly));
 		}
 
+		var res = McpServer.of(mcp)
+			.withPort(port)
+			.start()
+			.then(server -> Res.ok(new McpService(
+				server, readOnly, withWidgetTools, libraries)));
 		if (res.isError()) {
 			if (libraries != null) {
 				libraries.dispose();
@@ -114,9 +112,9 @@ public final class McpService {
 		var service = current;
 		current = null;
 		// stopping the server disposes the results first, so that the library
-		// readers are not used anymore when we dispose them; note that a
-		// widget server already disposes them, but disposing twice is fine
-		service.stopServer.run();
+		// readers are not used anymore when we dispose them; the widget server
+		// keeps running, as it is independent from the MCP server
+		service.server.stop();
 		if (service.libraries != null) {
 			service.libraries.dispose();
 		}
@@ -131,11 +129,11 @@ public final class McpService {
 	}
 
 	public IDatabase db() {
-		return endpoint.db();
+		return server.db();
 	}
 
 	public int port() {
-		return port;
+		return server.port();
 	}
 
 	public boolean isReadOnly() {
@@ -143,12 +141,11 @@ public final class McpService {
 	}
 
 	public String url() {
-		return "http://127.0.0.1:" + port + McpEndpoint.PATH;
+		return server.url();
 	}
 
-	/// Returns the widget server, if the MCP server was started with widgets.
-	public Optional<WidgetServer> widgetServer() {
-		return Optional.ofNullable(widgetServer);
+	public boolean hasWidgetTools() {
+		return withWidgetTools;
 	}
 
 	/// Returns the recent tool calls of the server.

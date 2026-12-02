@@ -7,8 +7,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -16,6 +18,7 @@ import java.util.UUID;
 import org.openlca.app.rcp.Workspace;
 import org.openlca.commons.Res;
 import org.openlca.commons.Strings;
+import org.openlca.util.Dirs;
 import org.slf4j.LoggerFactory;
 
 import com.google.gson.Gson;
@@ -114,6 +117,36 @@ public final class Widgets {
 		}
 	}
 
+	/// Renames the given widget and returns the renamed widget.
+	public static Res<Widget> rename(Widget widget, String name) {
+		if (Strings.isBlank(name))
+			return Res.error("the name of a widget cannot be empty");
+		var renamed = new Widget(
+			widget.id(), name.strip(), widget.description(), widget.libraries());
+		return save(renamed).then(() -> Res.ok(renamed));
+	}
+
+	/// Deletes the folder of the widget with the given ID.
+	public static Res<Void> delete(String id) {
+		var dir = dirOf(id).orElse(null);
+		if (dir == null)
+			return Res.error("the widget does not exist: " + id);
+		try {
+			Dirs.delete(dir);
+			return Res.ok();
+		} catch (Exception e) {
+			return Res.error("failed to delete widget " + id, e);
+		}
+	}
+
+	/// Returns the folder of the widget with the given ID, if it exists.
+	public static Optional<Path> dirOf(String id) {
+		var json = fileOf(id, "widget.json");
+		return json.isError()
+			? Optional.empty()
+			: Optional.of(json.value().getParent());
+	}
+
 	/// Returns the file with the given relative path in the folder of the
 	/// widget with the given ID. The file does not need to exist, but the
 	/// widget must exist, and the path must point to a location inside the
@@ -144,10 +177,9 @@ public final class Widgets {
 	/// Returns the paths of all files of the given widget, relative to the
 	/// widget folder, with `/` as separator.
 	public static List<String> filesOf(String id) {
-		var json = fileOf(id, "widget.json");
-		if (json.isError())
+		var dir = dirOf(id).orElse(null);
+		if (dir == null)
 			return List.of();
-		var dir = json.value().getParent();
 		try (var files = Files.walk(dir)) {
 			return files
 				.filter(Files::isRegularFile)
@@ -159,7 +191,18 @@ public final class Widgets {
 		}
 	}
 
-	private static boolean isId(String id) {
+	/// Returns the SHA-256 hash of the given data as hex string, e.g. for
+	/// checking the files of libraries.
+	public static String sha256(byte[] data) {
+		try {
+			var digest = MessageDigest.getInstance("SHA-256").digest(data);
+			return HexFormat.of().formatHex(digest);
+		} catch (Exception e) {
+			throw new IllegalStateException("SHA-256 is not available", e);
+		}
+	}
+
+	static boolean isId(String id) {
 		if (Strings.isBlank(id))
 			return false;
 		try {

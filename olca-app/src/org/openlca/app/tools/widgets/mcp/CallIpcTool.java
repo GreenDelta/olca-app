@@ -1,7 +1,7 @@
 package org.openlca.app.tools.widgets.mcp;
 
-import org.openlca.app.tools.widgets.WidgetServer;
 import org.openlca.commons.Strings;
+import org.openlca.ipc.RpcDispatcher;
 import org.openlca.ipc.RpcRequest;
 import org.openlca.mcp.tools.McpTool;
 import org.openlca.mcp.tools.ToolCall;
@@ -14,15 +14,16 @@ import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 
 /// Calls an IPC method like a widget would do, e.g. so that the agent can
 /// see the structure of the data before it writes code for it. The method is
-/// called directly via the dispatcher of the server, so the read-only mode of
-/// the server applies. Large results are truncated.
+/// called directly via a dispatcher of the widget server, which rejects the
+/// methods that change data when the agent is in read-only mode. Large results
+/// are truncated.
 class CallIpcTool implements McpTool {
 
-	private final WidgetServer server;
+	private final RpcDispatcher dispatcher;
 	private final Gson gson = new Gson();
 
-	CallIpcTool(WidgetServer server) {
-		this.server = server;
+	CallIpcTool(RpcDispatcher dispatcher) {
+		this.dispatcher = dispatcher;
 	}
 
 	@Override
@@ -42,7 +43,7 @@ class CallIpcTool implements McpTool {
 		req.method = method;
 		req.params = args.json("params").orElse(null);
 
-		var resp = server.dispatcher().dispatch(req);
+		var resp = dispatcher.dispatch(req);
 		if (resp.error != null)
 			return ToolResults.error(
 				"error " + resp.error.code + ": " + resp.error.message);

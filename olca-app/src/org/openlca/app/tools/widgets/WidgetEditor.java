@@ -64,6 +64,27 @@ public class WidgetEditor extends SimpleFormEditor {
 		});
 	}
 
+	/// Closes the editor of the widget with the given ID, if open, e.g. when
+	/// the widget is deleted.
+	public static void close(String widgetId) {
+		inUI(() -> {
+			var editor = find(widgetId);
+			if (editor != null) {
+				editor.close(false);
+			}
+		});
+	}
+
+	/// Updates the title of the editor of the given widget, if open.
+	public static void renamed(Widget widget) {
+		inUI(() -> {
+			var editor = find(widget.id());
+			if (editor != null) {
+				editor.setPartName(widget.name());
+			}
+		});
+	}
+
 	/// Closes all widget editors, e.g. when the widget server is stopped.
 	public static void closeAll() {
 		inUI(() -> {

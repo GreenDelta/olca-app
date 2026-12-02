@@ -187,6 +187,12 @@
 				name="Widget">
 		</editor>
 		<editor
+				id="WidgetManager"
+				class="org.openlca.app.tools.widgets.WidgetManager"
+				default="false"
+				name="Widgets">
+		</editor>
+		<editor
 				class="org.openlca.app.editors.graphical.GraphEditor"
 				default="false"
 				id="editors.graphical"

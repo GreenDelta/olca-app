@@ -13,6 +13,7 @@ import org.openlca.app.rcp.RcpWindowAdvisor;
 import org.openlca.app.rcp.Workspace;
 import org.openlca.app.tools.dev.IpcService;
 import org.openlca.app.tools.mcp.McpService;
+import org.openlca.app.tools.widgets.WidgetService;
 import org.openlca.app.util.ErrorReporter;
 import org.openlca.core.database.Derby;
 import org.openlca.core.database.IDatabase;
@@ -92,6 +93,7 @@ public class Database {
 		try {
 			McpService.stopIfConnectedTo(database);
 			IpcService.stopIfConnectedTo(database);
+			WidgetService.stopIfConnectedTo(database);
 			AppContext.clear();
 			NaviClipboard.get().clear();
 			if (Repository.CURRENT != null) {

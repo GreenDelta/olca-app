@@ -1,14 +1,10 @@
 package org.openlca.app.tools.mcp;
 
-import java.util.ArrayList;
-import java.util.List;
-
 import org.eclipse.jface.dialogs.IDialogConstants;
 import org.eclipse.jface.window.Window;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.widgets.Button;
-import org.eclipse.swt.widgets.Combo;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Label;
@@ -24,10 +20,6 @@ import org.openlca.app.db.AppDataSync;
 import org.openlca.app.db.Database;
 import org.openlca.app.rcp.images.Icon;
 import org.openlca.app.tools.CallTable;
-import org.openlca.app.tools.widgets.Widget;
-import org.openlca.app.tools.widgets.WidgetEditor;
-import org.openlca.app.tools.widgets.WidgetServer;
-import org.openlca.app.tools.widgets.Widgets;
 import org.openlca.app.util.Controls;
 import org.openlca.app.util.MsgBox;
 import org.openlca.app.util.UI;
@@ -44,8 +36,6 @@ public class McpDialog extends FormDialog {
 	private Text urlText;
 	private Button readOnlyCheck;
 	private Button widgetCheck;
-	private Combo widgetCombo;
-	private List<Widget> widgets = List.of();
 	private Label statusLabel;
 	private CallTable callTable;
 
@@ -109,21 +99,13 @@ public class McpDialog extends FormDialog {
 		urlText = UI.labeledText(comp, tk, M.URL, SWT.READ_ONLY);
 		UI.filler(comp, tk);
 
-		// options; a widget can be selected when started with widgets
+		// options
 		UI.filler(comp, tk);
 		readOnlyCheck = UI.checkbox(comp, tk, "Read-only");
 		UI.filler(comp, tk);
 		UI.filler(comp, tk);
-		widgetCheck = UI.checkbox(comp, tk, "Start with Widget-Server");
+		widgetCheck = UI.checkbox(comp, tk, "Widget tools");
 		UI.filler(comp, tk);
-		widgetCombo = UI.labeledCombo(comp, tk, "Widget");
-		UI.filler(comp, tk);
-		Controls.onSelect(widgetCheck, _ -> {
-			if (widgetCheck.getSelection()) {
-				fillWidgetCombo();
-			}
-			updateState();
-		});
 
 		// status
 		statusLabel = UI.label(body, tk, "", SWT.WRAP);
@@ -159,9 +141,9 @@ public class McpDialog extends FormDialog {
 		}
 		var sync = new AppDataSync(display);
 		boolean readOnly = readOnlyCheck.getSelection();
-		boolean withWidgets = widgetCheck.getSelection();
+		boolean withWidgetTools = widgetCheck.getSelection();
 		var res = App.exec(M.StartServerDots,
-				() -> McpService.start(db, port, sync, readOnly, withWidgets));
+				() -> McpService.start(db, port, sync, readOnly, withWidgetTools));
 		if (res == null) // the error was already reported by App.exec
 			return;
 		if (res.isError()) {
@@ -171,34 +153,6 @@ public class McpDialog extends FormDialog {
 		service = res.value();
 		callTable.show(service.history());
 		updateState();
-		service.widgetServer().ifPresent(this::openWidget);
-	}
-
-	/// Fills the combo with "New widget" and the existing widgets.
-	private void fillWidgetCombo() {
-		widgets = Widgets.all();
-		var items = new ArrayList<String>();
-		items.add("New widget");
-		widgets.forEach(w -> items.add(w.name()));
-		widgetCombo.setItems(items.toArray(String[]::new));
-		widgetCombo.select(0);
-	}
-
-	/// Opens the selected widget, or a new widget if "New widget" is selected.
-	private void openWidget(WidgetServer server) {
-		int idx = widgetCombo.getSelectionIndex();
-		var widget = idx > 0 && idx <= widgets.size()
-				? widgets.get(idx - 1)
-				: null;
-		if (widget == null) {
-			var res = Widgets.create("New widget");
-			if (res.isError()) {
-				MsgBox.error("Failed to create widget", res.error());
-				return;
-			}
-			widget = res.value();
-		}
-		WidgetEditor.open(widget, server.urlOf(widget));
 	}
 
 	private void onStop() {
@@ -216,11 +170,10 @@ public class McpDialog extends FormDialog {
 		portText.setEnabled(!running);
 		if (running) {
 			readOnlyCheck.setSelection(service.isReadOnly());
-			widgetCheck.setSelection(service.widgetServer().isPresent());
+			widgetCheck.setSelection(service.hasWidgetTools());
 		}
 		readOnlyCheck.setEnabled(!running);
 		widgetCheck.setEnabled(!running);
-		widgetCombo.setEnabled(!running && widgetCheck.getSelection());
 		button.setImage(running
 				? PlatformUI.getWorkbench()
 				.getSharedImages()

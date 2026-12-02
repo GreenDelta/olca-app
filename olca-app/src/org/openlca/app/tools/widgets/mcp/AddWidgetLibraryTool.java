@@ -77,7 +77,7 @@ class AddWidgetLibraryTool implements McpTool {
 		} catch (IOException e) {
 			return Res.error("failed to save library: " + e.getMessage());
 		}
-		var hash = CdnDownload.sha256(data);
+		var hash = Widgets.sha256(data);
 		var lib = new Widget.Library(path, uri.toString(), hash);
 		return Widgets.save(widget.withLibrary(lib));
 	}

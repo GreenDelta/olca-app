@@ -20,22 +20,27 @@ import com.google.gson.Gson;
 
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 
-/// The MCP tools for building widgets. They are only registered when the MCP
-/// server runs together with a [WidgetServer]. The definitions of the tools
-/// are stored in `schemas/<tool name>.json` next to the tool classes.
+/// The MCP tools for building widgets with a [WidgetServer]. The definitions
+/// of the tools are stored in `schemas/<tool name>.json` next to the tool
+/// classes.
 ///
 /// The tools do not change the database, so they are also available when the
-/// server runs in read-only mode. This is also true for `call_ipc`, as the IPC
-/// server then rejects the methods that would change data.
+/// MCP server runs in read-only mode. This is also true for `call_ipc`, as it
+/// then rejects the IPC methods that would change data. The widgets
+/// themselves can always change data.
 public class WidgetTools implements McpExtension {
 
 	/// The maximum size of texts that are returned to the agent.
 	static final int MAX_TEXT_SIZE = 200 * 1024;
 
 	private final WidgetServer server;
+	private final boolean readOnly;
 
-	public WidgetTools(WidgetServer server) {
+	/// @param readOnly if `true`, the agent cannot call IPC methods that
+	///                 change data via `call_ipc`
+	public WidgetTools(WidgetServer server, boolean readOnly) {
 		this.server = server;
+		this.readOnly = readOnly;
 	}
 
 	@Override
@@ -48,8 +53,8 @@ public class WidgetTools implements McpExtension {
 			.toolWithoutDataChanges(new EditWidgetFileTool())
 			.toolWithoutDataChanges(new DeleteWidgetFileTool())
 			.toolWithoutDataChanges(new AddWidgetLibraryTool())
-			.toolWithoutDataChanges(new GetIpcApiTool(server))
-			.toolWithoutDataChanges(new CallIpcTool(server));
+			.toolWithoutDataChanges(new GetIpcApiTool(server, readOnly))
+			.toolWithoutDataChanges(new CallIpcTool(server.dispatcher(readOnly)));
 	}
 
 	/// Returns the file of the arguments `widget_id` and `path`; see
