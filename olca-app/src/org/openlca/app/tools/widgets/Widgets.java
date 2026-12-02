@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -51,8 +52,7 @@ public final class Widgets {
 		for (var dir : dirs) {
 			get(dir.getName()).ifPresent(widgets::add);
 		}
-		widgets.sort(Comparator.comparing(
-			w -> Strings.notNull(w.name()).toLowerCase()));
+		widgets.sort(Comparator.comparing(w -> w.name().toLowerCase()));
 		return widgets;
 	}
 
@@ -62,7 +62,10 @@ public final class Widgets {
 			return Optional.empty();
 		try {
 			var json = Files.readString(file.value());
-			return Optional.ofNullable(gson.fromJson(json, Widget.class));
+			var widget = gson.fromJson(json, Widget.class);
+			return widget != null
+				? Optional.of(checked(id, widget))
+				: Optional.empty();
 		} catch (Exception e) {
 			LoggerFactory.getLogger(Widgets.class)
 				.error("failed to read widget {}", id, e);
@@ -70,14 +73,27 @@ public final class Widgets {
 		}
 	}
 
+	/// The `widget.json` file could be edited by hand or come from another
+	/// workspace; thus, the folder name is always used as ID and a missing
+	/// name is replaced.
+	private static Widget checked(String id, Widget widget) {
+		var name = Strings.isBlank(widget.name())
+			? "Unnamed widget"
+			: widget.name();
+		return id.equals(widget.id()) && name.equals(widget.name())
+			? widget
+			: new Widget(id, name, widget.description(), widget.libraries());
+	}
+
 	/// Creates a new widget with the given name from the widget template.
 	public static Res<Widget> create(String name) {
-		var widget = new Widget(UUID.randomUUID().toString(), name, "", null);
+		var widget = new Widget(UUID.randomUUID().toString(),
+			Strings.isBlank(name) ? "New widget" : name.strip(), "", null);
 		var dir = root().toPath().resolve(widget.id());
 		try (var template = template()) {
 			Files.createDirectories(dir.resolve("libs"));
 			var html = new String(template.readAllBytes(), StandardCharsets.UTF_8)
-				.replace("{{name}}", escapeHtml(name));
+				.replace("{{name}}", escapeHtml(widget.name()));
 			Files.writeString(dir.resolve("index.html"), html);
 		} catch (IOException e) {
 			return Res.error("failed to create widget folder " + dir, e);
@@ -111,8 +127,14 @@ public final class Widgets {
 			return Res.error("the widget does not exist: " + id);
 		if (Strings.isBlank(path))
 			return Res.error("no file path given");
-		var relative = path.strip().replaceFirst("^[/\\\\]+", "");
-		var file = dir.resolve(relative).normalize();
+		Path file;
+		try {
+			var relative = path.strip().replaceFirst("^[/\\\\]+", "");
+			file = dir.resolve(relative).normalize();
+		} catch (InvalidPathException e) {
+			// e.g. `a:b` or `x*.js` on Windows
+			return Res.error("invalid path: " + path);
+		}
 		if (!file.startsWith(dir) || file.equals(dir))
 			return Res.error("invalid path, it must be relative to the "
 				+ "widget folder: " + path);

@@ -5,6 +5,7 @@ import java.nio.file.Files;
 
 import org.openlca.app.tools.widgets.Widget;
 import org.openlca.app.tools.widgets.WidgetEditor;
+import org.openlca.commons.Strings;
 import org.openlca.mcp.tools.McpTool;
 import org.openlca.mcp.tools.ToolCall;
 import org.openlca.mcp.tools.ToolResults;
@@ -57,9 +58,11 @@ class WriteWidgetFileTool implements McpTool {
 	private String checkWidgetJson(String id, String content) {
 		try {
 			var widget = gson.fromJson(content, Widget.class);
-			return widget == null || !id.equals(widget.id())
-				? "invalid widget.json: the id must be the ID of the widget"
-				: null;
+			if (widget == null || !id.equals(widget.id()))
+				return "invalid widget.json: the id must be the ID of the widget";
+			if (Strings.isBlank(widget.name()))
+				return "invalid widget.json: the widget must have a name";
+			return null;
 		} catch (Exception e) {
 			return "invalid widget.json: " + e.getMessage();
 		}
