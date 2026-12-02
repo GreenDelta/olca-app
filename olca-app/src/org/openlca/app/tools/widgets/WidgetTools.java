@@ -2,15 +2,8 @@ package org.openlca.app.tools.widgets;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.security.MessageDigest;
-import java.util.HexFormat;
-import java.util.Set;
 import java.util.function.Function;
 
 import org.openlca.commons.Strings;
@@ -37,10 +30,6 @@ import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 /// server then rejects the methods that would change data.
 class WidgetTools implements McpExtension {
 
-	/// Libraries can only be downloaded from these hosts.
-	private static final Set<String> CDN_HOSTS = Set.of(
-		"cdn.jsdelivr.net", "unpkg.com", "cdnjs.cloudflare.com");
-	private static final int MAX_LIBRARY_SIZE = 20 * 1024 * 1024;
 	private static final int MAX_TEXT_SIZE = 200 * 1024;
 
 	private final WidgetServer server;
@@ -123,13 +112,13 @@ class WidgetTools implements McpExtension {
 		reg.toolWithoutDataChanges(tool("add_widget_library", this::addLibrary), """
 			{
 			  "name": "add_widget_library",
-			  "description": "Downloads a JavaScript or CSS library into the widget folder and registers it in widget.json. Only https URLs with an exact version from cdn.jsdelivr.net, unpkg.com, or cdnjs.cloudflare.com are allowed.",
+			  "description": "Downloads a JavaScript or CSS library into the libs folder of the widget and registers it in widget.json. Only https URLs of npm packages with an exact version from cdn.jsdelivr.net/npm, unpkg.com, or cdnjs.cloudflare.com are allowed.",
 			  "inputSchema": {
 			    "type": "object",
 			    "properties": {
 			      "widget_id": {"type": "string"},
 			      "url": {"type": "string", "description": "The URL of the library file, e.g. https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"},
-			      "path": {"type": "string", "description": "Optional target path in the widget folder; default: libs/<file name of the URL>"}
+			      "path": {"type": "string", "description": "Optional target path in the libs folder, e.g. libs/katex/katex.min.css; default: libs/<file name of the URL>"}
 			    },
 			    "required": ["widget_id", "url"]
 			  },
@@ -262,65 +251,41 @@ class WidgetTools implements McpExtension {
 		var widget = Widgets.get(id).orElse(null);
 		if (widget == null)
 			return ToolResults.error("the widget does not exist: " + id);
+		var uri = LibraryDownload.check(args.string("url").orElse(""));
+		if (uri.isError())
+			return ToolResults.error(uri.error());
 
-		URI uri;
-		try {
-			uri = URI.create(args.string("url").orElse(""));
-		} catch (IllegalArgumentException e) {
-			return ToolResults.error("invalid URL: " + e.getMessage());
-		}
-		if (!"https".equals(uri.getScheme()) || !CDN_HOSTS.contains(uri.getHost()))
-			return ToolResults.error("only https URLs from these hosts are "
-				+ "allowed: " + String.join(", ", CDN_HOSTS));
-
-		// the default path is `libs/<file name>`
-		var path = args.string("path").orElse(null);
-		if (path == null) {
-			var fileName = uri.getPath().substring(uri.getPath().lastIndexOf('/') + 1);
-			if (!fileName.contains("."))
-				return ToolResults.error("cannot derive a file name from the URL; "
-					+ "please provide a path");
-			path = "libs/" + fileName;
-		}
+		// the library must be stored in the `libs` folder
+		var path = args.string("path")
+			.orElse(LibraryDownload.defaultPathOf(uri.value()));
+		if (path == null)
+			return ToolResults.error("cannot derive a file name from the URL; "
+				+ "please provide a path");
 		var file = Widgets.fileOf(id, path);
-		if (file.isError())
-			return ToolResults.error(file.error());
+		var libs = Widgets.fileOf(id, "libs");
+		if (file.isError() || libs.isError()
+			|| !file.value().startsWith(libs.value())
+			|| file.value().equals(libs.value()))
+			return ToolResults.error("the path must be in the libs folder, "
+				+ "e.g. libs/chart.umd.min.js");
 
-		// redirects are not followed, so that we only download from the
-		// allowed hosts; a redirect is typically a URL without exact version
-		byte[] data;
-		try (var http = HttpClient.newHttpClient()) {
-			var resp = http.send(HttpRequest.newBuilder(uri).GET().build(),
-				HttpResponse.BodyHandlers.ofByteArray());
-			if (resp.statusCode() != 200) {
-				var location = resp.headers().firstValue("location").orElse(null);
-				return ToolResults.error("download failed with HTTP status "
-					+ resp.statusCode() + (location != null
-					? "; redirected to " + location + ", use a URL with an exact version"
-					: ""));
-			}
-			data = resp.body();
-		} catch (Exception e) {
-			return ToolResults.error("download failed: " + e.getMessage());
-		}
-		if (data.length > MAX_LIBRARY_SIZE)
-			return ToolResults.error("the library is too large");
-
+		var data = LibraryDownload.get(uri.value());
+		if (data.isError())
+			return ToolResults.error(data.error());
 		try {
 			Files.createDirectories(file.value().getParent());
-			Files.write(file.value(), data);
-			var hash = HexFormat.of().formatHex(
-				MessageDigest.getInstance("SHA-256").digest(data));
-			var lib = new Widget.Library(path, uri.toString(), hash);
-			var saved = Widgets.save(widget.withLibrary(lib));
-			if (saved.isError())
-				return ToolResults.error(saved.error());
-		} catch (Exception e) {
+			Files.write(file.value(), data.value());
+		} catch (IOException e) {
 			return ToolResults.error("failed to save library: " + e.getMessage());
 		}
+		var hash = LibraryDownload.sha256(data.value());
+		var lib = new Widget.Library(path, uri.value().toString(), hash);
+		var saved = Widgets.save(widget.withLibrary(lib));
+		if (saved.isError())
+			return ToolResults.error(saved.error());
 		WidgetEditor.reload(id);
-		return ToolResults.text("saved the library as " + path
-			+ " (" + data.length + " bytes); reference it with this relative path");
+		return ToolResults.text("saved the library as " + path + " ("
+			+ data.value().length + " bytes); reference it with this relative path");
 	}
 
 	private CallToolResult getIpcApi(ToolArgs args) {
