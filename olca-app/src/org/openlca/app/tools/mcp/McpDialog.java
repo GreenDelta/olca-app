@@ -2,7 +2,6 @@ package org.openlca.app.tools.mcp;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Consumer;
 
 import org.eclipse.jface.dialogs.IDialogConstants;
 import org.eclipse.jface.window.Window;
@@ -32,7 +31,6 @@ import org.openlca.app.tools.widgets.Widgets;
 import org.openlca.app.util.Controls;
 import org.openlca.app.util.MsgBox;
 import org.openlca.app.util.UI;
-import org.openlca.mcp.ToolCallEvent;
 
 /// A dialog for starting and stopping the MCP server. In contrast to the IPC
 /// dialog, the server keeps running when the dialog is closed; when the
@@ -51,7 +49,6 @@ public class McpDialog extends FormDialog {
 	private Label statusLabel;
 	private CallTable callTable;
 
-	private final Consumer<ToolCallEvent> callListener = this::onToolCall;
 	private McpService service;
 	private Display display;
 
@@ -141,8 +138,7 @@ public class McpDialog extends FormDialog {
 		service = McpService.current().orElse(null);
 		if (service != null) {
 			portText.setText(Integer.toString(service.port()));
-			service.history().forEach(this::onToolCall);
-			service.addListener(callListener);
+			callTable.show(service.history());
 		}
 		updateState();
 	}
@@ -173,8 +169,7 @@ public class McpDialog extends FormDialog {
 			return;
 		}
 		service = res.value();
-		callTable.clear();
-		service.addListener(callListener);
+		callTable.show(service.history());
 		updateState();
 		service.widgetServer().ifPresent(this::openWidget);
 	}
@@ -207,9 +202,6 @@ public class McpDialog extends FormDialog {
 	}
 
 	private void onStop() {
-		if (service != null) {
-			service.removeListener(callListener);
-		}
 		try {
 			App.exec(M.StopServerDots, McpService::stopCurrent);
 		} catch (Exception e) {
@@ -217,12 +209,6 @@ public class McpDialog extends FormDialog {
 		}
 		service = null;
 		updateState();
-	}
-
-	/// Called from the server threads; the table updates itself in the UI
-	/// thread.
-	private void onToolCall(ToolCallEvent call) {
-		callTable.add(call.time(), call.tool(), call.isError(), call.millis());
 	}
 
 	private void updateState() {
@@ -243,15 +229,6 @@ public class McpDialog extends FormDialog {
 		statusLabel.setText(running ? M.StopMcpInfo : M.StartMcpInfo);
 		urlText.setText(running ? service.url() : "");
 		statusLabel.getParent().layout(true, true);
-	}
-
-	@Override
-	public boolean close() {
-		// the server keeps running; we only stop listening for tool calls
-		if (service != null) {
-			service.removeListener(callListener);
-		}
-		return super.close();
 	}
 
 	@Override

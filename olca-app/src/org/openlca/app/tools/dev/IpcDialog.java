@@ -1,7 +1,5 @@
 package org.openlca.app.tools.dev;
 
-import java.util.function.Consumer;
-
 import org.eclipse.jface.dialogs.IDialogConstants;
 import org.eclipse.jface.window.Window;
 import org.eclipse.swt.SWT;
@@ -27,14 +25,14 @@ import org.openlca.app.util.Controls;
 import org.openlca.app.util.MsgBox;
 import org.openlca.app.util.UI;
 import org.openlca.core.services.ServerConfig;
-import org.openlca.ipc.RpcCallEvent;
-import org.openlca.ipc.Server;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
+/// A dialog for starting and stopping the IPC or gRPC server (see
+/// [IpcService]). Like the MCP dialog, the server keeps running when the
+/// dialog is closed; when the dialog is opened again, it shows the state of
+/// the running server.
 public class IpcDialog extends FormDialog {
 
-	private final Logger log = LoggerFactory.getLogger(getClass());
+	private static final int DEFAULT_PORT = 8080;
 
 	private Text portText;
 	private Button button;
@@ -43,10 +41,7 @@ public class IpcDialog extends FormDialog {
 	private Button browserCheck;
 	private Button networkCheck;
 	private CallTable callTable;
-
-	private final Consumer<RpcCallEvent> callListener = this::onCall;
-	private Server server;
-	private org.openlca.proto.io.server.Server grpcServer;
+	private IpcService service;
 
 	public static int show() {
 		if (Database.get() == null) {
@@ -56,7 +51,7 @@ public class IpcDialog extends FormDialog {
 		return new IpcDialog().open();
 	}
 
-	public IpcDialog() {
+	private IpcDialog() {
 		super(UI.shell());
 		setBlockOnOpen(false);
 		setShellStyle(SWT.CLOSE
@@ -81,152 +76,122 @@ public class IpcDialog extends FormDialog {
 	@Override
 	protected void createFormContent(IManagedForm mForm) {
 		var tk = mForm.getToolkit();
-		var body = UI.dialogBody(mForm.getForm(), mForm.getToolkit());
+		var body = UI.dialogBody(mForm.getForm(), tk);
 
-		// port text
+		// port & start/stop button
 		var comp = UI.composite(body, tk);
 		UI.gridData(comp, true, false);
 		UI.gridLayout(comp, 3);
 		portText = UI.labeledText(comp, tk, M.Port);
-		portText.setText("8080");
+		portText.setText(Integer.toString(DEFAULT_PORT));
 		UI.gridData(portText, true, false);
-
-		// start-stop button
 		button = UI.button(comp, tk, "");
-		button.setImage(Icon.RUN.get());
 		Controls.onSelect(button, _ -> {
-			if (server == null && grpcServer == null) {
+			if (service == null) {
 				onStart();
 			} else {
 				onStop();
 			}
 		});
-		UI.filler(comp, tk);
-		grpcCheck = UI.button(comp, tk, M.StartAsGrpcServiceExperimental,
-				SWT.CHECK);
-		UI.filler(comp, tk);
 
-		// access options of the IPC server
+		// options; the access options are not used for gRPC
+		UI.filler(comp, tk);
+		grpcCheck = UI.checkbox(comp, tk, M.StartAsGrpcServiceExperimental);
+		UI.filler(comp, tk);
 		UI.filler(comp, tk);
 		browserCheck = UI.checkbox(comp, tk, "Allow browser access");
 		UI.filler(comp, tk);
 		UI.filler(comp, tk);
 		networkCheck = UI.checkbox(comp, tk, "Share in network");
 		UI.filler(comp, tk);
-		Controls.onSelect(grpcCheck, _ -> setOptionsEnabled(true));
+		Controls.onSelect(grpcCheck, _ -> updateState());
 
-		// status text
-		statusLabel = UI.label(body, tk, M.StartIPCInfo, SWT.WRAP);
+		// status
+		statusLabel = UI.label(body, tk, "", SWT.WRAP);
 		UI.gridData(statusLabel, true, false).widthHint = 500;
 
 		// the IPC calls; not available for gRPC
 		UI.label(body, tk, "Calls");
 		callTable = new CallTable(body);
+
+		// show the state of an already running server
+		service = IpcService.current().orElse(null);
+		if (service != null) {
+			portText.setText(Integer.toString(service.port()));
+			callTable.show(service.history());
+		}
+		updateState();
 	}
 
 	private void onStart() {
+		int port;
 		try {
-			int port = Integer.parseInt(portText.getText());
-			var builder = ServerConfig.defaultOf(Database.get())
-					.withDataDir(Workspace.dataDir())
-					.withPort(port)
-					.withBrowserAccess(browserCheck.getSelection());
-			if (!networkCheck.getSelection()) {
-				builder.withHost("127.0.0.1");
-			}
-			Libraries.readersForCalculation().ifPresent(builder::withLibraries);
-			var config = builder.get();
-			if (grpcCheck.getSelection()) {
-				grpcServer = new org.openlca.proto.io.server.Server(config);
-				new Thread(() -> grpcServer.start()).start();
-			} else {
-				var sync = new AppDataSync(getShell().getDisplay());
-				var ipc = new Server(config).withDefaultHandlers(sync);
-				var res = App.exec(M.StartServerDots, ipc::start);
-				if (res == null || res.isError()) {
-					// a `null` result was already reported by App.exec
-					if (res != null) {
-						MsgBox.error(M.FailedToStartIpcServer, res.error());
-					}
-					ipc.stop(); // also disposes the configuration
-					return;
-				}
-				server = ipc;
-				callTable.clear();
-				ipc.dispatcher().addListener(callListener);
-			}
-			log.info("Started IPC server @{}", port);
-			portText.setEnabled(false);
-			var image = PlatformUI.getWorkbench()
-					.getSharedImages()
-					.getImage(ISharedImages.IMG_ELCL_STOP);
-			button.setImage(image);
-			grpcCheck.setEnabled(false);
-			setOptionsEnabled(false);
-			statusLabel.setText(M.StopIPCInfo);
-			statusLabel.getParent().requestLayout();
-		} catch (Exception e) {
-			MsgBox.error(M.FailedToStartIpcServer, e);
+			port = Integer.parseInt(portText.getText().strip());
+		} catch (NumberFormatException e) {
+			MsgBox.error(M.FailedToStartIpcServer,
+					"Invalid port: " + portText.getText());
+			return;
 		}
-	}
+		var db = Database.get();
+		if (db == null) {
+			MsgBox.error(M.NoDatabaseOpened, M.NeedOpenDatabase);
+			return;
+		}
 
-	/// Enables or disables the access options of the IPC server. They are
-	/// disabled while a server is running, and they are not used for gRPC.
-	private void setOptionsEnabled(boolean enabled) {
-		boolean ipc = enabled && !grpcCheck.getSelection();
-		browserCheck.setEnabled(ipc);
-		networkCheck.setEnabled(ipc);
-	}
+		var builder = ServerConfig.defaultOf(db)
+				.withDataDir(Workspace.dataDir())
+				.withPort(port)
+				.withBrowserAccess(browserCheck.getSelection());
+		if (!networkCheck.getSelection()) {
+			builder.withHost("127.0.0.1");
+		}
+		Libraries.readersForCalculation().ifPresent(builder::withLibraries);
+		var config = builder.get();
+		var sync = new AppDataSync(getShell().getDisplay());
+		boolean withGrpc = grpcCheck.getSelection();
 
-	/// Called from the server threads; the table updates itself in the UI
-	/// thread.
-	private void onCall(RpcCallEvent call) {
-		callTable.add(call.time(), call.method(), call.isError(), call.millis());
+		var res = App.exec(M.StartServerDots,
+				() -> IpcService.start(config, withGrpc, sync));
+		if (res == null) // the error was already reported by App.exec
+			return;
+		if (res.isError()) {
+			MsgBox.error(M.FailedToStartIpcServer, res.error());
+			return;
+		}
+		service = res.value();
+		callTable.show(service.history());
+		updateState();
 	}
 
 	private void onStop() {
 		try {
-			App.exec(
-					M.StopServerDots,
-					() -> {
-						if (server != null) {
-							server.stop();
-						}
-						if (grpcServer != null) {
-							grpcServer.stop();
-						}
-						server = null;
-						grpcServer = null;
-					},
-					() -> {
-						log.info("Stopped IPC server");
-						portText.setEnabled(true);
-						button.setImage(Icon.RUN.get());
-						grpcCheck.setEnabled(true);
-						setOptionsEnabled(true);
-						statusLabel.setText(M.StartIPCInfo);
-						statusLabel.getParent().requestLayout();
-					});
+			App.exec(M.StopServerDots, IpcService::stopCurrent);
 		} catch (Exception e) {
 			MsgBox.error(M.FailedToStopIpcServer, e);
 		}
+		service = null;
+		updateState();
 	}
 
-	@Override
-	public boolean close() {
-		try {
-			if (server != null) {
-				server.stop();
-			}
-			if (grpcServer != null) {
-				grpcServer.stop();
-			}
-			log.info("stopped the IPC server");
-		} catch (Exception e) {
-			log.error("Failed to stop IPC server", e);
+	private void updateState() {
+		boolean running = service != null;
+		if (running) {
+			grpcCheck.setSelection(service.isGrpc());
+			browserCheck.setSelection(service.allowsBrowserAccess());
+			networkCheck.setSelection(service.isSharedInNetwork());
 		}
-
-		return super.close();
+		portText.setEnabled(!running);
+		grpcCheck.setEnabled(!running);
+		boolean ipcOptions = !running && !grpcCheck.getSelection();
+		browserCheck.setEnabled(ipcOptions);
+		networkCheck.setEnabled(ipcOptions);
+		button.setImage(running
+				? PlatformUI.getWorkbench()
+				.getSharedImages()
+				.getImage(ISharedImages.IMG_ELCL_STOP)
+				: Icon.RUN.get());
+		statusLabel.setText(running ? M.StopIPCInfo : M.StartIPCInfo);
+		statusLabel.getParent().layout(true, true);
 	}
 
 	@Override
@@ -235,5 +200,4 @@ public class IpcDialog extends FormDialog {
 				IDialogConstants.CLOSE_LABEL, false);
 		Controls.onSelect(btn, _ -> this.close());
 	}
-
 }

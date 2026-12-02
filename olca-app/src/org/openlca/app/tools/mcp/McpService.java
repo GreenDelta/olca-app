@@ -1,12 +1,10 @@
 package org.openlca.app.tools.mcp;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Optional;
-import java.util.function.Consumer;
 
 import org.openlca.app.db.Libraries;
+import org.openlca.app.tools.CallHistory;
+import org.openlca.app.tools.CallHistory.Call;
 import org.openlca.app.tools.widgets.WidgetServer;
 import org.openlca.commons.Res;
 import org.openlca.core.database.IDatabase;
@@ -21,14 +19,12 @@ import org.openlca.mcp.ToolCallEvent;
 /// needs: there is at most one running server, which is managed via the
 /// static methods of this class, the tools of the application are registered
 /// as extensions (see [AppMcpExtensions]), and the recent tool calls are kept
-/// for the MCP dialog.
+/// for the MCP dialog (see [CallHistory]).
 ///
 /// The server reports the version of the openLCA MCP API
 /// ([org.openlca.mcp.McpEndpoint#API_VERSION]), not the version of the
 /// application.
 public final class McpService {
-
-	private static final int MAX_HISTORY = 200;
 
 	private static McpService current;
 
@@ -38,7 +34,7 @@ public final class McpService {
 	private final Runnable stopServer;
 	private final WidgetServer widgetServer;
 	private final LibReaderRegistry libraries;
-	private final ArrayDeque<ToolCallEvent> history = new ArrayDeque<>();
+	private final CallHistory history = new CallHistory();
 
 	private McpService(
 		McpEndpoint endpoint, int port, boolean readOnly, Runnable stopServer,
@@ -53,13 +49,8 @@ public final class McpService {
 		endpoint.addListener(this::record);
 	}
 
-	private void record(ToolCallEvent call) {
-		synchronized (history) {
-			history.addLast(call);
-			if (history.size() > MAX_HISTORY) {
-				history.removeFirst();
-			}
-		}
+	private void record(ToolCallEvent e) {
+		history.add(new Call(e.time(), e.tool(), e.isError(), e.millis()));
 	}
 
 	/// Starts a new MCP server for the given database and port. Returns an
@@ -160,18 +151,8 @@ public final class McpService {
 		return Optional.ofNullable(widgetServer);
 	}
 
-	/// Returns the most recent tool calls, oldest first.
-	public List<ToolCallEvent> history() {
-		synchronized (history) {
-			return new ArrayList<>(history);
-		}
-	}
-
-	public void addListener(Consumer<ToolCallEvent> listener) {
-		endpoint.addListener(listener);
-	}
-
-	public void removeListener(Consumer<ToolCallEvent> listener) {
-		endpoint.removeListener(listener);
+	/// Returns the recent tool calls of the server.
+	public CallHistory history() {
+		return history;
 	}
 }
