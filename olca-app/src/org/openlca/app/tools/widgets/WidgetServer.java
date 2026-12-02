@@ -92,7 +92,10 @@ public final class WidgetServer {
 		return Res.ok(server);
 	}
 
+	/// Stops the server and closes the widget editors, as they cannot show
+	/// their widgets without the server.
 	public void stop() {
+		WidgetEditor.closeAll();
 		if (mcp != null) {
 			mcp.close();
 		}
