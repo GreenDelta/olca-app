@@ -182,6 +182,11 @@
 				name="Log file">
 		</editor>
 		<editor
+				id="editors.WidgetEditor"
+				class="org.openlca.app.tools.widgets.WidgetEditor"
+				name="Widget">
+		</editor>
+		<editor
 				class="org.openlca.app.editors.graphical.GraphEditor"
 				default="false"
 				id="editors.graphical"

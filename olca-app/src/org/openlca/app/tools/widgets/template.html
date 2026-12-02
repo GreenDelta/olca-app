@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <title>{{name}}</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      margin: 2em;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>{{name}}</h1>
+  <p>
+    This is a new openLCA widget. Ask your AI assistant to build something
+    useful here, e.g. a dashboard of your calculation results.
+  </p>
+  <ul id="systems"></ul>
+
+  <script>
+    // calls a JSON-RPC method of the openLCA IPC server that serves this page
+    async function rpc(method, params) {
+      const response = await fetch("/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+      });
+      const json = await response.json();
+      if (json.error) {
+        throw new Error(json.error.message);
+      }
+      return json.result;
+    }
+
+    // example: list the product systems of the database
+    rpc("data/get/descriptors", { "@type": "ProductSystem" }).then(systems => {
+      const list = document.getElementById("systems");
+      for (const system of systems) {
+        const item = document.createElement("li");
+        item.textContent = system.name;
+        list.appendChild(item);
+      }
+    });
+  </script>
+</body>
+
+</html>
