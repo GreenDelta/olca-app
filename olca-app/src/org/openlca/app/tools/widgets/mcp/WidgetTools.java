@@ -63,13 +63,16 @@ public class WidgetTools implements McpExtension {
 		return Widgets.fileOf(widgetId, args.string("path").orElse(null));
 	}
 
-	/// Saves a text file of a widget and reloads the widget in openLCA. A
-	/// `widget.json` file is checked first, as an invalid file would break the
-	/// widget. The result contains the size of the saved file, so that the
-	/// agent can see whether its content was complete.
-	static CallToolResult save(
-		String widgetId, String path, Path file, String content
-	) {
+	/// Saves a text file with the given relative path in the folder of the
+	/// widget and reloads the widget in openLCA. A `widget.json` file is checked
+	/// first, as an invalid file would break the widget. The result contains
+	/// the size of the saved file, so that the agent can see whether its
+	/// content was complete.
+	static CallToolResult save(String widgetId, String path, String content) {
+		var res = Widgets.fileOf(widgetId, path);
+		if (res.isError())
+			return ToolResults.error(res.error());
+		var file = res.value();
 		boolean isMeta = file.getFileName().toString().equals("widget.json");
 		if (isMeta) {
 			var error = checkWidgetJson(widgetId, content);

@@ -6,7 +6,6 @@ import org.openlca.app.db.Libraries;
 import org.openlca.app.tools.CallHistory;
 import org.openlca.app.tools.CallHistory.Call;
 import org.openlca.app.tools.widgets.Widget;
-import org.openlca.app.tools.widgets.WidgetServer;
 import org.openlca.app.tools.widgets.WidgetService;
 import org.openlca.app.tools.widgets.mcp.WidgetTools;
 import org.openlca.commons.Res;
@@ -29,6 +28,8 @@ import org.openlca.mcp.ToolCallEvent;
 /// application.
 public final class McpService {
 
+	public static final int DEFAULT_PORT = 8090;
+
 	private static McpService current;
 
 	private final McpServer server;
@@ -38,12 +39,11 @@ public final class McpService {
 	private final CallHistory history = new CallHistory();
 
 	private McpService(
-		McpServer server, boolean readOnly, String widgetId,
-		LibReaderRegistry libraries
+		McpServer server, Builder config, LibReaderRegistry libraries
 	) {
 		this.server = server;
-		this.readOnly = readOnly;
-		this.widgetId = widgetId;
+		this.readOnly = config.readOnly;
+		this.widgetId = config.widget != null ? config.widget.id() : null;
 		this.libraries = libraries;
 		server.addListener(this::record);
 	}
@@ -52,52 +52,25 @@ public final class McpService {
 		history.add(new Call(e.time(), e.tool(), e.isError(), e.millis()));
 	}
 
-	/// Starts a new MCP server for the given database and port. Returns an
-	/// error if a server is already running or the server could not be
-	/// started.
-	///
-	/// @param readOnly if `true`, the tools that change data are not available
-	///                 for the agent; this cannot be combined with a widget
-	/// @param widget   the widget on which the agent works, or `null`; with a
-	///                 widget, the widget tools are added for this widget (see
-	///                 [WidgetTools]), and the widget is opened in openLCA. It
-	///                 runs on the widget server of the application (see
-	///                 [WidgetService]), which is started if needed.
-	public static synchronized Res<McpService> start(
-		IDatabase db, int port, DataSync sync, boolean readOnly, Widget widget
-	) {
+	/// Returns a builder for starting a new MCP server for the given database.
+	public static Builder of(IDatabase db) {
+		return new Builder(db);
+	}
+
+	private static synchronized Res<McpService> start(Builder config) {
 		if (current != null)
 			return Res.error(
 				"an MCP server is already running on port " + current.port());
-		if (readOnly && widget != null)
+		if (config.readOnly && config.widget != null)
 			return Res.error("the widget tools are not available in read-only "
 				+ "mode, as widgets can change data");
+
 		// the library readers for calculations; we own them and dispose them
 		// when the server is stopped
 		var libraries = Libraries.readersForCalculation().orElse(null);
-		var mcp = McpEndpoint.of(db)
-			.withSync(sync)
-			.withReadOnly(readOnly)
-			.withLibraries(libraries)
-			.withExtensions(AppMcpExtensions.all());
-		WidgetServer widgets = null;
-		if (widget != null) {
-			var res = WidgetService.getOrStart(db);
-			if (res.isError()) {
-				if (libraries != null) {
-					libraries.dispose();
-				}
-				return res.castError();
-			}
-			widgets = res.value();
-			mcp.withExtension(new WidgetTools(widgets, widget.id()));
-		}
-
-		var res = McpServer.of(mcp)
-			.withPort(port)
-			.start()
-			.then(server -> Res.ok(new McpService(server, readOnly,
-				widget != null ? widget.id() : null, libraries)));
+		var res = endpointOf(config, libraries)
+			.then(mcp -> McpServer.of(mcp).withPort(config.port).start())
+			.then(server -> Res.ok(new McpService(server, config, libraries)));
 		if (res.isError()) {
 			if (libraries != null) {
 				libraries.dispose();
@@ -105,10 +78,28 @@ public final class McpService {
 			return res;
 		}
 		current = res.value();
-		if (widgets != null) {
-			widgets.open(widget);
+		if (config.widget != null) {
+			WidgetService.current().ifPresent(w -> w.open(config.widget));
 		}
 		return res;
+	}
+
+	/// Creates the MCP endpoint with the tools of the application and, if a
+	/// widget is given, the widget tools; the widget server is started if
+	/// needed.
+	private static Res<McpEndpoint.Builder> endpointOf(
+		Builder config, LibReaderRegistry libraries
+	) {
+		var mcp = McpEndpoint.of(config.db)
+			.withSync(config.sync)
+			.withReadOnly(config.readOnly)
+			.withLibraries(libraries)
+			.withExtensions(AppMcpExtensions.all());
+		if (config.widget == null)
+			return Res.ok(mcp);
+		return WidgetService.getOrStart(config.db)
+			.then(widgets -> Res.ok(
+				mcp.withExtension(new WidgetTools(widgets, config.widget.id()))));
 	}
 
 	/// Returns the currently running server, if any.
@@ -164,5 +155,56 @@ public final class McpService {
 	/// Returns the recent tool calls of the server.
 	public CallHistory history() {
 		return history;
+	}
+
+	/// Configures and starts a new MCP server; see [McpService#of(IDatabase)].
+	public static final class Builder {
+
+		private final IDatabase db;
+		private int port = DEFAULT_PORT;
+		private DataSync sync = DataSync.NONE;
+		private boolean readOnly;
+		private Widget widget;
+
+		private Builder(IDatabase db) {
+			this.db = db;
+		}
+
+		public Builder withPort(int port) {
+			this.port = port;
+			return this;
+		}
+
+		/// Synchronizes the data changes of the tools with the application,
+		/// e.g. with open editors.
+		public Builder withSync(DataSync sync) {
+			if (sync != null) {
+				this.sync = sync;
+			}
+			return this;
+		}
+
+		/// In read-only mode, the tools that change data are not available for
+		/// the agent; this cannot be combined with a widget.
+		public Builder withReadOnly(boolean readOnly) {
+			this.readOnly = readOnly;
+			return this;
+		}
+
+		/// Sets the widget on which the agent works, or `null` for no widget.
+		/// With a widget, the widget tools are added for this widget (see
+		/// [WidgetTools]), and the widget is opened in openLCA. It runs on the
+		/// widget server of the application (see [WidgetService]), which is
+		/// started if needed.
+		public Builder withWidget(Widget widget) {
+			this.widget = widget;
+			return this;
+		}
+
+		/// Starts the server. Returns an error if a server is already running
+		/// or the server could not be started.
+		public Res<McpService> start() {
+			return McpService.start(this);
+		}
 	}
 }

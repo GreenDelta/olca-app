@@ -60,7 +60,6 @@ class EditWidgetFileTool implements McpTool {
 		return WidgetTools.save(
 			widgetId,
 			args.string("path").orElse(""),
-			file.value(),
 			content.replace(oldText, newText));
 	}
 

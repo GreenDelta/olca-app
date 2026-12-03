@@ -34,8 +34,6 @@ import org.openlca.app.util.UI;
 /// dialog is opened again, it shows the state of the running server.
 public class McpDialog extends FormDialog {
 
-	private static final int DEFAULT_PORT = 8090;
-
 	private Text portText;
 	private Button button;
 	private Text urlText;
@@ -93,7 +91,7 @@ public class McpDialog extends FormDialog {
 		UI.gridData(comp, true, false);
 		UI.gridLayout(comp, 3);
 		portText = UI.labeledText(comp, tk, M.Port);
-		portText.setText(Integer.toString(DEFAULT_PORT));
+		portText.setText(Integer.toString(McpService.DEFAULT_PORT));
 		UI.gridData(portText, true, false);
 		button = UI.button(comp, tk, "");
 		Controls.onSelect(button, _ -> {
@@ -175,7 +173,12 @@ public class McpDialog extends FormDialog {
 
 		var selected = widget;
 		var res = App.exec(M.StartServerDots,
-				() -> McpService.start(db, port, sync, readOnly, selected));
+				() -> McpService.of(db)
+						.withPort(port)
+						.withSync(sync)
+						.withReadOnly(readOnly)
+						.withWidget(selected)
+						.start());
 		if (res == null || res.isError()) {
 			if (idx == 1) {
 				Widgets.delete(selected.id());
