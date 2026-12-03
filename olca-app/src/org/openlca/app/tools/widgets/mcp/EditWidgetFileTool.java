@@ -16,6 +16,12 @@ import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 /// the agent.
 class EditWidgetFileTool implements McpTool {
 
+	private final String widgetId;
+
+	EditWidgetFileTool(String widgetId) {
+		this.widgetId = widgetId;
+	}
+
 	@Override
 	public String name() {
 		return "edit_widget_file";
@@ -24,7 +30,7 @@ class EditWidgetFileTool implements McpTool {
 	@Override
 	public CallToolResult call(ToolCall call) {
 		var args = call.args();
-		var file = WidgetTools.fileOf(args);
+		var file = WidgetTools.fileOf(widgetId, args);
 		if (file.isError())
 			return ToolResults.error(file.error());
 		// we do not use args.string, as it strips the texts
@@ -52,7 +58,7 @@ class EditWidgetFileTool implements McpTool {
 				: "old_text occurs " + count + " times in the file; add more "
 					+ "surrounding text so that it is unique");
 		return WidgetTools.save(
-			args.string("widget_id").orElse(""),
+			widgetId,
 			args.string("path").orElse(""),
 			file.value(),
 			content.replace(oldText, newText));

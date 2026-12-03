@@ -10,6 +10,12 @@ import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 /// in openLCA (see [WidgetTools#save]).
 class WriteWidgetFileTool implements McpTool {
 
+	private final String widgetId;
+
+	WriteWidgetFileTool(String widgetId) {
+		this.widgetId = widgetId;
+	}
+
 	@Override
 	public String name() {
 		return "write_widget_file";
@@ -18,14 +24,14 @@ class WriteWidgetFileTool implements McpTool {
 	@Override
 	public CallToolResult call(ToolCall call) {
 		var args = call.args();
-		var file = WidgetTools.fileOf(args);
+		var file = WidgetTools.fileOf(widgetId, args);
 		if (file.isError())
 			return ToolResults.error(file.error());
 		// we do not use args.string, as it strips the content
 		if (!(args.map().get("content") instanceof String content))
 			return ToolResults.error("no content given");
 		return WidgetTools.save(
-			args.string("widget_id").orElse(""),
+			widgetId,
 			args.string("path").orElse(""),
 			file.value(),
 			content);

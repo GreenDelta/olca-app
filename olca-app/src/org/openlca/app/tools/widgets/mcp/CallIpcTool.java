@@ -14,9 +14,8 @@ import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 
 /// Calls an IPC method like a widget would do, e.g. so that the agent can
 /// see the structure of the data before it writes code for it. The method is
-/// called directly via a dispatcher of the widget server, which rejects the
-/// methods that change data when the agent is in read-only mode. Large results
-/// are truncated.
+/// called directly via the dispatcher of the widget server. Large results are
+/// truncated.
 class CallIpcTool implements McpTool {
 
 	private final RpcDispatcher dispatcher;

@@ -13,6 +13,12 @@ import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 /// Deletes a file of a widget; the `widget.json` file cannot be deleted.
 class DeleteWidgetFileTool implements McpTool {
 
+	private final String widgetId;
+
+	DeleteWidgetFileTool(String widgetId) {
+		this.widgetId = widgetId;
+	}
+
 	@Override
 	public String name() {
 		return "delete_widget_file";
@@ -21,7 +27,7 @@ class DeleteWidgetFileTool implements McpTool {
 	@Override
 	public CallToolResult call(ToolCall call) {
 		var args = call.args();
-		var file = WidgetTools.fileOf(args);
+		var file = WidgetTools.fileOf(widgetId, args);
 		if (file.isError())
 			return ToolResults.error(file.error());
 		if (file.value().getFileName().toString().equals("widget.json"))
@@ -32,7 +38,7 @@ class DeleteWidgetFileTool implements McpTool {
 		} catch (IOException e) {
 			return ToolResults.error("failed to delete file: " + e.getMessage());
 		}
-		WidgetEditor.reload(args.string("widget_id").orElse(""));
+		WidgetEditor.reload(widgetId);
 		return ToolResults.text("deleted " + args.string("path").orElse(""));
 	}
 }

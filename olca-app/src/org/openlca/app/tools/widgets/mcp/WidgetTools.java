@@ -20,49 +20,47 @@ import com.google.gson.Gson;
 
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 
-/// The MCP tools for building widgets with a [WidgetServer]. The definitions
-/// of the tools are stored in `schemas/<tool name>.json` next to the tool
-/// classes.
+/// The MCP tools for building a widget with a [WidgetServer]. The tools work
+/// on a single widget that the user selected when starting the MCP server: they
+/// take no widget ID, so that the agent cannot list or change other widgets.
+/// The definitions of the tools are stored in `schemas/<tool name>.json` next
+/// to the tool classes.
 ///
-/// The tools do not change the database, so they are also available when the
-/// MCP server runs in read-only mode. This is also true for `call_ipc`, as it
-/// then rejects the IPC methods that would change data. The widgets
-/// themselves can always change data.
+/// The widget tools are not available when the MCP server runs in read-only
+/// mode: widgets have full access to the database, and so has the code that
+/// the agent writes into a widget. Thus, `call_ipc` is also registered as a
+/// tool that can change data.
 public class WidgetTools implements McpExtension {
 
 	/// The maximum size of texts that are returned to the agent.
 	static final int MAX_TEXT_SIZE = 200 * 1024;
 
 	private final WidgetServer server;
-	private final boolean readOnly;
+	private final String widgetId;
 
-	/// @param readOnly if `true`, the agent cannot call IPC methods that
-	///                 change data via `call_ipc`
-	public WidgetTools(WidgetServer server, boolean readOnly) {
+	/// @param widgetId the ID of the widget on which the agent works
+	public WidgetTools(WidgetServer server, String widgetId) {
 		this.server = server;
-		this.readOnly = readOnly;
+		this.widgetId = widgetId;
 	}
 
 	@Override
 	public void contribute(McpRegistry reg) {
 		reg.instructions(resource("instructions.md"))
-			.toolWithoutDataChanges(new ListWidgetsTool(server))
-			.toolWithoutDataChanges(new CreateWidgetTool(server))
-			.toolWithoutDataChanges(new ReadWidgetFileTool())
-			.toolWithoutDataChanges(new WriteWidgetFileTool())
-			.toolWithoutDataChanges(new EditWidgetFileTool())
-			.toolWithoutDataChanges(new DeleteWidgetFileTool())
-			.toolWithoutDataChanges(new AddWidgetLibraryTool())
-			.toolWithoutDataChanges(new GetIpcApiTool(server, readOnly))
-			.toolWithoutDataChanges(new CallIpcTool(server.dispatcher(readOnly)));
+			.tool(new GetWidgetTool(widgetId))
+			.tool(new ReadWidgetFileTool(widgetId))
+			.toolWithoutDataChanges(new WriteWidgetFileTool(widgetId))
+			.toolWithoutDataChanges(new EditWidgetFileTool(widgetId))
+			.toolWithoutDataChanges(new DeleteWidgetFileTool(widgetId))
+			.toolWithoutDataChanges(new AddWidgetLibraryTool(widgetId))
+			.tool(new GetIpcApiTool(server))
+			.tool(new CallIpcTool(server.dispatcher()));
 	}
 
-	/// Returns the file of the arguments `widget_id` and `path`; see
-	/// [Widgets#fileOf(String, String)].
-	static Res<Path> fileOf(ToolArgs args) {
-		return Widgets.fileOf(
-			args.string("widget_id").orElse(null),
-			args.string("path").orElse(null));
+	/// Returns the file of the argument `path` in the folder of the given
+	/// widget; see [Widgets#fileOf(String, String)].
+	static Res<Path> fileOf(String widgetId, ToolArgs args) {
+		return Widgets.fileOf(widgetId, args.string("path").orElse(null));
 	}
 
 	/// Saves a text file of a widget and reloads the widget in openLCA. A
@@ -72,7 +70,8 @@ public class WidgetTools implements McpExtension {
 	static CallToolResult save(
 		String widgetId, String path, Path file, String content
 	) {
-		if (file.getFileName().toString().equals("widget.json")) {
+		boolean isMeta = file.getFileName().toString().equals("widget.json");
+		if (isMeta) {
 			var error = checkWidgetJson(widgetId, content);
 			if (error != null)
 				return ToolResults.error(error);
@@ -82,6 +81,10 @@ public class WidgetTools implements McpExtension {
 			Files.writeString(file, content);
 		} catch (IOException e) {
 			return ToolResults.error("failed to write file: " + e.getMessage());
+		}
+		if (isMeta) {
+			// the agent may have changed the name of the widget
+			Widgets.get(widgetId).ifPresent(WidgetEditor::renamed);
 		}
 		WidgetEditor.reload(widgetId);
 		return ToolResults.text("saved " + path + " (" + content.length()

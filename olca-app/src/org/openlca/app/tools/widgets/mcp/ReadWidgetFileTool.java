@@ -12,6 +12,12 @@ import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 /// Returns the content of a text file of a widget.
 class ReadWidgetFileTool implements McpTool {
 
+	private final String widgetId;
+
+	ReadWidgetFileTool(String widgetId) {
+		this.widgetId = widgetId;
+	}
+
 	@Override
 	public String name() {
 		return "read_widget_file";
@@ -19,7 +25,7 @@ class ReadWidgetFileTool implements McpTool {
 
 	@Override
 	public CallToolResult call(ToolCall call) {
-		var file = WidgetTools.fileOf(call.args());
+		var file = WidgetTools.fileOf(widgetId, call.args());
 		if (file.isError())
 			return ToolResults.error(file.error());
 		try {

@@ -32,12 +32,10 @@ public final class WidgetServer {
 
 	private final Server ipc;
 	private final IDatabase db;
-	private final RpcDispatcher readOnlyDispatcher;
 
-	private WidgetServer(Server ipc, IDatabase db, RpcDispatcher readOnly) {
+	private WidgetServer(Server ipc, IDatabase db) {
 		this.ipc = ipc;
 		this.db = db;
-		this.readOnlyDispatcher = readOnly;
 	}
 
 	/// Starts a new widget server on a free port.
@@ -64,22 +62,15 @@ public final class WidgetServer {
 		// would close the database of the application, and `export/json-ld`
 		// writes files at arbitrary locations
 		var context = new HandlerContext(ipc, config, ipc.results(), sync);
-		var data = new DataHandler(context);
-		var results = new ResultHandler(context);
-		ipc.register(data);
-		ipc.register(results);
-
-		// the same methods without data changes, for agents in read-only mode
-		var readOnly = new RpcDispatcher(true);
-		readOnly.register(data);
-		readOnly.register(results);
+		ipc.register(new DataHandler(context));
+		ipc.register(new ResultHandler(context));
 
 		var res = ipc.start();
 		if (res.isError()) {
 			ipc.stop(); // also disposes the configuration
 			return res.castError();
 		}
-		return Res.ok(new WidgetServer(ipc, db, readOnly));
+		return Res.ok(new WidgetServer(ipc, db));
 	}
 
 	/// Stops the server and closes the widget editors, as they cannot show
@@ -98,9 +89,9 @@ public final class WidgetServer {
 	}
 
 	/// The dispatcher of the IPC methods, e.g. for calling them directly from
-	/// an agent. With `readOnly`, the methods that change data are rejected.
-	public RpcDispatcher dispatcher(boolean readOnly) {
-		return readOnly ? readOnlyDispatcher : ipc.dispatcher();
+	/// an agent.
+	public RpcDispatcher dispatcher() {
+		return ipc.dispatcher();
 	}
 
 	/// The URL of the given widget.

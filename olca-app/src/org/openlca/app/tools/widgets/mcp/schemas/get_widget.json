@@ -1,0 +1,10 @@
+{
+  "name": "get_widget",
+  "description": "Returns the widget that you work on: its ID, name, description, files, and whether it is open in openLCA.",
+  "inputSchema": {
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true
+  }
+}

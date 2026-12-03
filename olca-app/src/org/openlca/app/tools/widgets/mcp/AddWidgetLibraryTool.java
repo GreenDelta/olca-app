@@ -18,6 +18,12 @@ import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 /// of a package, e.g. a font.
 class AddWidgetLibraryTool implements McpTool {
 
+	private final String widgetId;
+
+	AddWidgetLibraryTool(String widgetId) {
+		this.widgetId = widgetId;
+	}
+
 	@Override
 	public String name() {
 		return "add_widget_library";
@@ -26,9 +32,8 @@ class AddWidgetLibraryTool implements McpTool {
 	@Override
 	public CallToolResult call(ToolCall call) {
 		var args = call.args();
-		var id = args.string("widget_id").orElse(null);
-		if (Widgets.get(id).isEmpty())
-			return ToolResults.error("the widget does not exist: " + id);
+		if (Widgets.get(widgetId).isEmpty())
+			return ToolResults.error("the widget does not exist anymore");
 		var uri = CdnDownload.check(args.string("url").orElse(""));
 		if (uri.isError())
 			return ToolResults.error(uri.error());
@@ -37,7 +42,7 @@ class AddWidgetLibraryTool implements McpTool {
 		if (path == null)
 			return ToolResults.error("cannot derive a file name from the URL; "
 				+ "please provide a path");
-		var file = libraryFileOf(id, path);
+		var file = libraryFileOf(path);
 		if (file.isError())
 			return ToolResults.error(file.error());
 
@@ -50,13 +55,13 @@ class AddWidgetLibraryTool implements McpTool {
 		} catch (IOException e) {
 			return ToolResults.error("failed to save library: " + e.getMessage());
 		}
-		WidgetEditor.reload(id);
+		WidgetEditor.reload(widgetId);
 		return ToolResults.text("saved the library as " + path + " ("
 			+ data.value().length + " bytes); reference it with this relative path");
 	}
 
 	/// Returns the file of the library; it must be in the `libs` folder.
-	private static Res<Path> libraryFileOf(String widgetId, String path) {
+	private Res<Path> libraryFileOf(String path) {
 		var file = Widgets.fileOf(widgetId, path);
 		var libs = Widgets.fileOf(widgetId, "libs");
 		if (file.isError() || libs.isError()

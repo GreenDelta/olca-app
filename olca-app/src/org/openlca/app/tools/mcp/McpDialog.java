@@ -1,10 +1,13 @@
 package org.openlca.app.tools.mcp;
 
+import java.util.List;
+
 import org.eclipse.jface.dialogs.IDialogConstants;
 import org.eclipse.jface.window.Window;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.widgets.Button;
+import org.eclipse.swt.widgets.Combo;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Label;
@@ -20,6 +23,8 @@ import org.openlca.app.db.AppDataSync;
 import org.openlca.app.db.Database;
 import org.openlca.app.rcp.images.Icon;
 import org.openlca.app.tools.CallTable;
+import org.openlca.app.tools.widgets.Widget;
+import org.openlca.app.tools.widgets.Widgets;
 import org.openlca.app.util.Controls;
 import org.openlca.app.util.MsgBox;
 import org.openlca.app.util.UI;
@@ -35,9 +40,13 @@ public class McpDialog extends FormDialog {
 	private Button button;
 	private Text urlText;
 	private Button readOnlyCheck;
-	private Button widgetCheck;
+	private Combo widgetCombo;
 	private Label statusLabel;
 	private CallTable callTable;
+
+	/// The widgets of the combo when the server is not running; the first two
+	/// items of the combo are "(none)" and "New widget".
+	private List<Widget> widgets = List.of();
 
 	private McpService service;
 	private Display display;
@@ -102,9 +111,16 @@ public class McpDialog extends FormDialog {
 		// options
 		UI.filler(comp, tk);
 		readOnlyCheck = UI.checkbox(comp, tk, "Read-only");
+		Controls.onSelect(readOnlyCheck, _ -> updateState());
+		UI.filler(comp, tk);
+		widgetCombo = UI.labeledCombo(comp, tk, "Widget");
 		UI.filler(comp, tk);
 		UI.filler(comp, tk);
-		widgetCheck = UI.checkbox(comp, tk, "Widget tools");
+		var widgetInfo = UI.label(comp, tk, "Widgets have full access to the "
+			+ "database: code that the agent writes into a widget can read and "
+			+ "change data. Thus, widgets cannot be selected in read-only mode.",
+			SWT.WRAP);
+		UI.gridData(widgetInfo, true, false).widthHint = 400;
 		UI.filler(comp, tk);
 
 		// status
@@ -141,13 +157,33 @@ public class McpDialog extends FormDialog {
 		}
 		var sync = new AppDataSync(display);
 		boolean readOnly = readOnlyCheck.getSelection();
-		boolean withWidgetTools = widgetCheck.getSelection();
+
+		// a new widget is created before the server is started and deleted
+		// again when the server cannot be started
+		int idx = widgetCombo.getSelectionIndex();
+		Widget widget = null;
+		if (idx == 1) {
+			var created = Widgets.create("New widget");
+			if (created.isError()) {
+				MsgBox.error("Failed to create widget", created.error());
+				return;
+			}
+			widget = created.value();
+		} else if (idx > 1) {
+			widget = widgets.get(idx - 2);
+		}
+
+		var selected = widget;
 		var res = App.exec(M.StartServerDots,
-				() -> McpService.start(db, port, sync, readOnly, withWidgetTools));
-		if (res == null) // the error was already reported by App.exec
-			return;
-		if (res.isError()) {
-			MsgBox.error(M.FailedToStartMcpServer, res.error());
+				() -> McpService.start(db, port, sync, readOnly, selected));
+		if (res == null || res.isError()) {
+			if (idx == 1) {
+				Widgets.delete(selected.id());
+			}
+			// a null value means that the error was already reported
+			if (res != null) {
+				MsgBox.error(M.FailedToStartMcpServer, res.error());
+			}
 			return;
 		}
 		service = res.value();
@@ -170,10 +206,9 @@ public class McpDialog extends FormDialog {
 		portText.setEnabled(!running);
 		if (running) {
 			readOnlyCheck.setSelection(service.isReadOnly());
-			widgetCheck.setSelection(service.hasWidgetTools());
 		}
 		readOnlyCheck.setEnabled(!running);
-		widgetCheck.setEnabled(!running);
+		updateWidgetCombo();
 		button.setImage(running
 				? PlatformUI.getWorkbench()
 				.getSharedImages()
@@ -182,6 +217,33 @@ public class McpDialog extends FormDialog {
 		statusLabel.setText(running ? M.StopMcpInfo : M.StartMcpInfo);
 		urlText.setText(running ? service.url() : "");
 		statusLabel.getParent().layout(true, true);
+	}
+
+	/// Shows the widget of a running server, or the widgets that can be
+	/// selected otherwise; no widget can be selected in read-only mode.
+	private void updateWidgetCombo() {
+		if (service != null) {
+			var name = service.widgetId()
+					.map(id -> Widgets.get(id).map(Widget::name).orElse(id))
+					.orElse("(none)");
+			widgets = List.of();
+			widgetCombo.setItems(name);
+			widgetCombo.select(0);
+			widgetCombo.setEnabled(false);
+			return;
+		}
+		boolean readOnly = readOnlyCheck.getSelection();
+		int idx = readOnly ? 0 : Math.max(0, widgetCombo.getSelectionIndex());
+		widgets = Widgets.all();
+		var items = new String[widgets.size() + 2];
+		items[0] = "(none)";
+		items[1] = "New widget";
+		for (int i = 0; i < widgets.size(); i++) {
+			items[i + 2] = widgets.get(i).name();
+		}
+		widgetCombo.setItems(items);
+		widgetCombo.select(Math.min(idx, items.length - 1));
+		widgetCombo.setEnabled(!readOnly);
 	}
 
 	@Override

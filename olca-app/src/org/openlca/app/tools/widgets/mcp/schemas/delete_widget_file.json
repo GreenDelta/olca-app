@@ -1,19 +1,15 @@
 {
   "name": "delete_widget_file",
-  "description": "Deletes a file of a widget.",
+  "description": "Deletes a file of the widget.",
   "inputSchema": {
     "type": "object",
     "properties": {
-      "widget_id": {
-        "type": "string"
-      },
       "path": {
         "type": "string",
         "description": "The path relative to the widget folder."
       }
     },
     "required": [
-      "widget_id",
       "path"
     ]
   },

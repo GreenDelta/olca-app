@@ -5,6 +5,8 @@ import java.util.Optional;
 import org.openlca.app.db.Libraries;
 import org.openlca.app.tools.CallHistory;
 import org.openlca.app.tools.CallHistory.Call;
+import org.openlca.app.tools.widgets.Widget;
+import org.openlca.app.tools.widgets.WidgetServer;
 import org.openlca.app.tools.widgets.WidgetService;
 import org.openlca.app.tools.widgets.mcp.WidgetTools;
 import org.openlca.commons.Res;
@@ -31,17 +33,17 @@ public final class McpService {
 
 	private final McpServer server;
 	private final boolean readOnly;
-	private final boolean withWidgetTools;
+	private final String widgetId;
 	private final LibReaderRegistry libraries;
 	private final CallHistory history = new CallHistory();
 
 	private McpService(
-		McpServer server, boolean readOnly, boolean withWidgetTools,
+		McpServer server, boolean readOnly, String widgetId,
 		LibReaderRegistry libraries
 	) {
 		this.server = server;
 		this.readOnly = readOnly;
-		this.withWidgetTools = withWidgetTools;
+		this.widgetId = widgetId;
 		this.libraries = libraries;
 		server.addListener(this::record);
 	}
@@ -54,18 +56,22 @@ public final class McpService {
 	/// error if a server is already running or the server could not be
 	/// started.
 	///
-	/// @param readOnly        if `true`, the tools and IPC methods that
-	///                        change data are not available for the agent
-	/// @param withWidgetTools if `true`, the widget tools are added; they work
-	///                        with the widget server of the application (see
-	///                        [WidgetService]), which is started if needed
+	/// @param readOnly if `true`, the tools that change data are not available
+	///                 for the agent; this cannot be combined with a widget
+	/// @param widget   the widget on which the agent works, or `null`; with a
+	///                 widget, the widget tools are added for this widget (see
+	///                 [WidgetTools]), and the widget is opened in openLCA. It
+	///                 runs on the widget server of the application (see
+	///                 [WidgetService]), which is started if needed.
 	public static synchronized Res<McpService> start(
-		IDatabase db, int port, DataSync sync,
-		boolean readOnly, boolean withWidgetTools
+		IDatabase db, int port, DataSync sync, boolean readOnly, Widget widget
 	) {
 		if (current != null)
 			return Res.error(
 				"an MCP server is already running on port " + current.port());
+		if (readOnly && widget != null)
+			return Res.error("the widget tools are not available in read-only "
+				+ "mode, as widgets can change data");
 		// the library readers for calculations; we own them and dispose them
 		// when the server is stopped
 		var libraries = Libraries.readersForCalculation().orElse(null);
@@ -74,22 +80,24 @@ public final class McpService {
 			.withReadOnly(readOnly)
 			.withLibraries(libraries)
 			.withExtensions(AppMcpExtensions.all());
-		if (withWidgetTools) {
-			var widgets = WidgetService.getOrStart(db);
-			if (widgets.isError()) {
+		WidgetServer widgets = null;
+		if (widget != null) {
+			var res = WidgetService.getOrStart(db);
+			if (res.isError()) {
 				if (libraries != null) {
 					libraries.dispose();
 				}
-				return widgets.castError();
+				return res.castError();
 			}
-			mcp.withExtension(new WidgetTools(widgets.value(), readOnly));
+			widgets = res.value();
+			mcp.withExtension(new WidgetTools(widgets, widget.id()));
 		}
 
 		var res = McpServer.of(mcp)
 			.withPort(port)
 			.start()
-			.then(server -> Res.ok(new McpService(
-				server, readOnly, withWidgetTools, libraries)));
+			.then(server -> Res.ok(new McpService(server, readOnly,
+				widget != null ? widget.id() : null, libraries)));
 		if (res.isError()) {
 			if (libraries != null) {
 				libraries.dispose();
@@ -97,6 +105,9 @@ public final class McpService {
 			return res;
 		}
 		current = res.value();
+		if (widgets != null) {
+			widgets.open(widget);
+		}
 		return res;
 	}
 
@@ -144,8 +155,10 @@ public final class McpService {
 		return server.url();
 	}
 
-	public boolean hasWidgetTools() {
-		return withWidgetTools;
+	/// Returns the ID of the widget on which the agent works, if the server
+	/// was started with the widget tools.
+	public Optional<String> widgetId() {
+		return Optional.ofNullable(widgetId);
 	}
 
 	/// Returns the recent tool calls of the server.

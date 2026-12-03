@@ -4,9 +4,6 @@
   "inputSchema": {
     "type": "object",
     "properties": {
-      "widget_id": {
-        "type": "string"
-      },
       "url": {
         "type": "string",
         "description": "The URL of the library file, e.g. https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"
@@ -17,7 +14,6 @@
       }
     },
     "required": [
-      "widget_id",
       "url"
     ]
   },
