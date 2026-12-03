@@ -6,7 +6,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.zip.ZipEntry;
@@ -44,32 +43,6 @@ public final class WidgetArchive {
 		public boolean exists() {
 			return Widgets.get(widget.id()).isPresent();
 		}
-
-		/// Checks if the library files are present and unchanged, by comparing
-		/// them with the hashes in the `widget.json` file.
-		public List<LibraryCheck> checkLibraries() {
-			var checks = new ArrayList<LibraryCheck>();
-			for (var lib : widget.libraries()) {
-				checks.add(new LibraryCheck(lib, stateOf(lib)));
-			}
-			return checks;
-		}
-
-		private LibraryState stateOf(Widget.Library lib) {
-			var data = files.get(lib.path());
-			if (data == null)
-				return LibraryState.MISSING;
-			return Widgets.sha256(data).equalsIgnoreCase(lib.sha256())
-				? LibraryState.OK
-				: LibraryState.MODIFIED;
-		}
-	}
-
-	public enum LibraryState {
-		OK, MODIFIED, MISSING
-	}
-
-	public record LibraryCheck(Widget.Library library, LibraryState state) {
 	}
 
 	/// Writes the files of the given widget into the given zip file.
@@ -137,8 +110,7 @@ public final class WidgetArchive {
 		var name = Strings.isBlank(widget.name())
 			? "Unnamed widget"
 			: widget.name();
-		var checked = new Widget(
-			id, name, widget.description(), widget.libraries());
+		var checked = new Widget(id, name, widget.description());
 		return Res.ok(new Package(checked, files));
 	}
 
@@ -165,8 +137,7 @@ public final class WidgetArchive {
 	public static Res<Widget> importOf(Package pack, boolean asCopy) {
 		var w = pack.widget();
 		var widget = asCopy
-			? new Widget(UUID.randomUUID().toString(),
-			w.name(), w.description(), w.libraries())
+			? new Widget(UUID.randomUUID().toString(), w.name(), w.description())
 			: w;
 		var dir = Widgets.root().toPath().resolve(widget.id());
 		try {

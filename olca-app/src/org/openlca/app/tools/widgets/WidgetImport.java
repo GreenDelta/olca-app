@@ -4,14 +4,13 @@ import java.util.Optional;
 
 import org.eclipse.jface.dialogs.MessageDialog;
 import org.openlca.app.components.FileChooser;
-import org.openlca.app.tools.widgets.WidgetArchive.LibraryState;
 import org.openlca.app.util.MsgBox;
 import org.openlca.app.util.UI;
 import org.openlca.commons.Strings;
 
 /// Imports a widget from a zip file in the user interface. Before the import,
-/// the user sees what is imported and if the libraries were modified, and,
-/// if the widget already exists, can replace it or import it as a copy.
+/// the user sees what is imported and, if the widget already exists, can
+/// replace it or import it as a copy.
 class WidgetImport {
 
 	private enum Choice {
@@ -45,31 +44,13 @@ class WidgetImport {
 	}
 
 	private static Choice ask(WidgetArchive.Package pack) {
-		var checks = pack.checkLibraries();
-		boolean modified = checks.stream()
-			.anyMatch(check -> check.state() != LibraryState.OK);
 		var widget = pack.widget();
-
 		var text = new StringBuilder()
 			.append("Name: ").append(widget.name()).append('\n');
 		if (Strings.isNotBlank(widget.description())) {
 			text.append("Description: ").append(widget.description()).append('\n');
 		}
-		text.append("Files: ").append(pack.files().size()).append("\n\n");
-
-		text.append("Libraries:");
-		if (checks.isEmpty()) {
-			text.append(" none");
-		}
-		for (var check : checks) {
-			var lib = check.library();
-			text.append("\n  ").append(check.state()).append(": ")
-				.append(lib.path()).append(" (").append(lib.url()).append(')');
-		}
-		if (modified) {
-			text.append("\n\nSome libraries are missing or were modified after "
-				+ "they were downloaded.");
-		}
+		text.append("Files: ").append(pack.files().size());
 		if (pack.exists()) {
 			text.append("\n\nA widget with the same ID already exists. You can "
 				+ "replace it or import the widget as a copy.");
@@ -77,10 +58,10 @@ class WidgetImport {
 		text.append("\n\nWidgets run JavaScript with access to your database. "
 			+ "Only import widgets from sources you trust.");
 
-		int kind = modified ? MessageDialog.WARNING : MessageDialog.QUESTION;
 		if (pack.exists()) {
 			int idx = new MessageDialog(UI.shell(), "Import widget", null,
-				text.toString(), kind, 2, "Replace", "Import as copy", "Cancel")
+				text.toString(), MessageDialog.QUESTION, 2,
+				"Replace", "Import as copy", "Cancel")
 				.open();
 			return switch (idx) {
 				case 0 -> Choice.REPLACE;
@@ -89,7 +70,7 @@ class WidgetImport {
 			};
 		}
 		int idx = new MessageDialog(UI.shell(), "Import widget", null,
-			text.toString(), kind, 1, "Import", "Cancel")
+			text.toString(), MessageDialog.QUESTION, 1, "Import", "Cancel")
 			.open();
 		return idx == 0 ? Choice.IMPORT : Choice.CANCEL;
 	}

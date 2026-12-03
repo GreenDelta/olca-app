@@ -5,7 +5,7 @@ that run inside openLCA and show data of the database, e.g. dashboards of
 calculation results. You build and change widgets with the widget tools.
 
 - A widget is a folder with an `index.html` start page, a `widget.json` file
-  with its meta data (`id`, `name`, `description`, `libraries`), and a `libs`
+  with its meta data (`id`, `name`, `description`), and a `libs`
   folder for libraries.
 - The widget is served by the openLCA IPC server under `/widgets/{id}/`, and
   it gets its data from that server via JSON-RPC (`POST /`). Call

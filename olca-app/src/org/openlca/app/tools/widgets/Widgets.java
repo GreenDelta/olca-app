@@ -7,10 +7,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
-import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -85,13 +83,13 @@ public final class Widgets {
 			: widget.name();
 		return id.equals(widget.id()) && name.equals(widget.name())
 			? widget
-			: new Widget(id, name, widget.description(), widget.libraries());
+			: new Widget(id, name, widget.description());
 	}
 
 	/// Creates a new widget with the given name from the widget template.
 	public static Res<Widget> create(String name) {
 		var widget = new Widget(UUID.randomUUID().toString(),
-			Strings.isBlank(name) ? "New widget" : name.strip(), "", null);
+			Strings.isBlank(name) ? "New widget" : name.strip(), "");
 		var dir = root().toPath().resolve(widget.id());
 		try (var template = template()) {
 			Files.createDirectories(dir.resolve("libs"));
@@ -121,8 +119,7 @@ public final class Widgets {
 	public static Res<Widget> rename(Widget widget, String name) {
 		if (Strings.isBlank(name))
 			return Res.error("the name of a widget cannot be empty");
-		var renamed = new Widget(
-			widget.id(), name.strip(), widget.description(), widget.libraries());
+		var renamed = new Widget(widget.id(), name.strip(), widget.description());
 		return save(renamed).then(() -> Res.ok(renamed));
 	}
 
@@ -188,17 +185,6 @@ public final class Widgets {
 				.toList();
 		} catch (IOException e) {
 			return List.of();
-		}
-	}
-
-	/// Returns the SHA-256 hash of the given data as hex string, e.g. for
-	/// checking the files of libraries.
-	public static String sha256(byte[] data) {
-		try {
-			var digest = MessageDigest.getInstance("SHA-256").digest(data);
-			return HexFormat.of().formatHex(digest);
-		} catch (Exception e) {
-			throw new IllegalStateException("SHA-256 is not available", e);
 		}
 	}
 

@@ -1,6 +1,6 @@
 {
   "name": "add_widget_library",
-  "description": "Downloads a file of a library into the libs folder of the widget and registers it in widget.json: JavaScript or CSS files, but also other files of a package like fonts or images, e.g. https://cdn.jsdelivr.net/npm/@fontsource/inter@5.0.16/files/inter-latin-400-normal.woff2. Call it once per file. Only https URLs of npm packages with an exact version from cdn.jsdelivr.net/npm, unpkg.com, or cdnjs.cloudflare.com are allowed.",
+  "description": "Downloads a file of a library into the libs folder of the widget: JavaScript or CSS files, but also other files of a package like fonts or images, e.g. https://cdn.jsdelivr.net/npm/@fontsource/inter@5.0.16/files/inter-latin-400-normal.woff2. Call it once per file. Only https URLs of npm packages with an exact version from cdn.jsdelivr.net/npm, unpkg.com, or cdnjs.cloudflare.com are allowed.",
   "inputSchema": {
     "type": "object",
     "properties": {
