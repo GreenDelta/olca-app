@@ -1,5 +1,6 @@
 package org.openlca.app.navigation.clipboard;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -11,7 +12,6 @@ import org.openlca.app.navigation.Navigator;
 import org.openlca.app.navigation.elements.CategoryElement;
 import org.openlca.app.navigation.elements.INavigationElement;
 import org.openlca.app.navigation.elements.ModelElement;
-import org.openlca.core.database.CategoryDao;
 import org.openlca.core.database.Daos;
 import org.openlca.core.model.Category;
 import org.openlca.core.model.ImpactCategory;
@@ -102,12 +102,21 @@ public class NaviClipboard {
 		if (elements == null || elements.isEmpty())
 			return true; // should not happen
 		if (isEmpty()) {
-			content = elements;
+			content = new ArrayList<>(elements);
 			return true;
 		}
 		var currentType = Checks.typeOf(content.getFirst());
 		var nextType = Checks.typeOf(elements.getFirst());
-		return currentType == nextType;
+		if (currentType != nextType)
+			return false;
+		var extended = new ArrayList<>(content);
+		for (var elem : elements) {
+			if (!extended.contains(elem)) {
+				extended.add(elem);
+			}
+		}
+		content = extended;
+		return true;
 	}
 
 	private void restore() {
@@ -171,30 +180,10 @@ public class NaviClipboard {
 
 	private void move(CategoryElement element, INavigationElement<?> target) {
 		Category newParent = categoryOf(target);
-		Category oldParent = categoryOf(element.getParent());
 		Category category = element.getContent();
-
 		if (Objects.equals(category, newParent))
 			return;
-		if (Checks.isChildOf(newParent, category))
-			return; // do not create category cycles
-
-		if (oldParent != null) {
-			oldParent.childCategories.remove(category);
-		}
-		if (newParent != null) {
-			newParent.childCategories.add(category);
-		}
-		category.category = newParent;
-
-		var dao = new CategoryDao(Database.get());
-		if (oldParent != null) {
-			dao.update(oldParent);
-		}
-		if (newParent != null) {
-			dao.update(newParent);
-		}
-		dao.update(category);
+		CategoryMove.run(Database.get(), category, newParent);
 	}
 
 	private void move(ModelElement element, INavigationElement<?> target) {

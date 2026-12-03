@@ -79,13 +79,22 @@ class CreateCategoryAction extends Action implements INavigationAction {
 
 	private Category tryInsert(Category c) {
 		var dao = new CategoryDao(Database.get());
-		c.category = parent;
-		c.refId = Categories.createRefId(c);
-		if (parent == null)
+		if (parent == null) {
+			c.refId = Categories.createRefId(c);
 			return dao.insert(c);
-		parent.childCategories.add(c);
-		parent = dao.update(parent);
-		for (var child : parent.childCategories) {
+		}
+
+		// the parent object of the navigation may be outdated; merging it would
+		// delete child categories that were added in the meantime (orphan
+		// removal), so we load its current state from the database
+		var current = dao.getForId(parent.id);
+		if (current == null)
+			return null;
+		c.category = current;
+		c.refId = Categories.createRefId(c);
+		current.childCategories.add(c);
+		current = dao.update(current);
+		for (var child : current.childCategories) {
 			if (c.refId.equals(child.refId))
 				return child;
 		}
