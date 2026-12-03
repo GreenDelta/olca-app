@@ -132,7 +132,7 @@ public class WidgetEditor extends SimpleFormEditor {
 		this.url = widgetInput.url;
 		openIds.add(widgetInput.widgetId);
 		setPartName(input.getName());
-		setTitleImage(Icon.MCP.get());
+		setTitleImage(Icon.WIDGETS.get());
 	}
 
 	@Override
@@ -187,7 +187,7 @@ public class WidgetEditor extends SimpleFormEditor {
 
 		@Override
 		protected void createFormContent(IManagedForm mform) {
-			var form = UI.header(mform, input.getName(), Icon.MCP.get());
+			var form = UI.header(mform, input.getName(), Icon.WIDGETS.get());
 			var body = form.getBody();
 			body.setLayout(new FillLayout());
 			browser = new Browser(body, SWT.NONE);
@@ -198,7 +198,7 @@ public class WidgetEditor extends SimpleFormEditor {
 			toolbar.add(Actions.create("Reload", Icon.REFRESH.descriptor(),
 				WidgetEditor.this::refresh));
 			toolbar.add(Actions.create("Open in web browser",
-				Icon.MCP.descriptor(), () -> Desktop.browse(url)));
+				Icon.BROWSER.descriptor(), () -> Desktop.browse(url)));
 			form.updateToolBar();
 		}
 	}

@@ -10,7 +10,9 @@ public enum FeatureFlag {
 
 	ADDITIONAL_PROPERTIES("Always show additional properties of data sets"),
 
-	SD_SIM("Support for system dynamics models");
+	SD_SIM("Support for system dynamics models"),
+
+	WIDGETS("Enable widget tooling (requires restart)");
 
 	private final String description;
 

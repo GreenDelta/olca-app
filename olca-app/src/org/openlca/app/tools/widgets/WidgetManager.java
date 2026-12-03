@@ -23,7 +23,7 @@ public class WidgetManager extends SimpleFormEditor {
 	public void init(IEditorSite site, IEditorInput input)
 		throws PartInitException {
 		super.init(site, input);
-		setTitleImage(Icon.MCP.get());
+		setTitleImage(Icon.WIDGETS.get());
 	}
 
 	@Override

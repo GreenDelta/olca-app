@@ -10,6 +10,7 @@ public enum Icon {
 	ADD_DISABLED("add_disabled.png"),
 	ANALYSIS_RESULT("analysis.png"),
 
+	BROWSER("browser.svg"),
 	BUILD_SUPPLY_CHAIN("graphical/build_supply_chain.png"),
 	BUILDING("building.png"),
 
@@ -183,7 +184,8 @@ public enum Icon {
 
 	YELLOW_DOT("yellow_dot.png"),
 
-	WARNING("warning.png");
+	WARNING("warning.png"),
+	WIDGETS("widgets.svg");
 
 	final String fileName;
 

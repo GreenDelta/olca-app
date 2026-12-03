@@ -42,7 +42,8 @@ class WidgetManagerPage extends FormPage {
 
 	@Override
 	protected void createFormContent(IManagedForm mform) {
-		var form = UI.header(mform, "Widgets (experimental)", Icon.MCP.get());
+		var form = UI.header(
+			mform, "Widgets (experimental)", Icon.WIDGETS.get());
 		var tk = mform.getToolkit();
 		var body = UI.body(form, tk);
 		var section = UI.section(body, tk, "Widgets");
@@ -60,7 +61,8 @@ class WidgetManagerPage extends FormPage {
 			Actions.create("Refresh", Icon.REFRESH.descriptor(), this::refresh));
 		Actions.bind(table,
 			Actions.onOpen(this::onOpen),
-			Actions.create("Open in web browser", this::onBrowse),
+			Actions.create("Open in web browser",
+				Icon.BROWSER.descriptor(), this::onBrowse),
 			Actions.create("Rename...", Icon.EDIT.descriptor(), this::onRename),
 			Actions.create("Export...", Icon.EXPORT.descriptor(), this::onExport),
 			Actions.create("Open folder", Icon.FOLDER_OPEN.descriptor(),
@@ -205,17 +207,17 @@ class WidgetManagerPage extends FormPage {
 
 		@Override
 		public Image getColumnImage(Object obj, int col) {
-			return col == 0 ? Icon.MCP.get() : null;
+			return col == 0 ? Icon.WIDGETS.get() : null;
 		}
 
 		@Override
 		public String getColumnText(Object obj, int col) {
-			if (!(obj instanceof Row row))
+			if (!(obj instanceof Row(Widget widget, int files)))
 				return null;
 			return switch (col) {
-				case 0 -> row.widget().name();
-				case 1 -> row.widget().description();
-				case 2 -> Integer.toString(row.files());
+				case 0 -> widget.name();
+				case 1 -> widget.description();
+				case 2 -> Integer.toString(files);
 				default -> null;
 			};
 		}

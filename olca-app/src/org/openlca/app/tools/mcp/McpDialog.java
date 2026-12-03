@@ -17,10 +17,12 @@ import org.eclipse.ui.ISharedImages;
 import org.eclipse.ui.PlatformUI;
 import org.eclipse.ui.forms.FormDialog;
 import org.eclipse.ui.forms.IManagedForm;
+import org.eclipse.ui.forms.widgets.FormToolkit;
 import org.openlca.app.App;
 import org.openlca.app.M;
 import org.openlca.app.db.AppDataSync;
 import org.openlca.app.db.Database;
+import org.openlca.app.preferences.FeatureFlag;
 import org.openlca.app.rcp.images.Icon;
 import org.openlca.app.tools.CallTable;
 import org.openlca.app.tools.widgets.Widget;
@@ -38,6 +40,8 @@ public class McpDialog extends FormDialog {
 	private Button button;
 	private Text urlText;
 	private Button readOnlyCheck;
+	/// The selection of the widget for the widget tools; `null` when the
+	/// widget tooling is not enabled (see [FeatureFlag#WIDGETS]).
 	private Combo widgetCombo;
 	private Label statusLabel;
 	private CallTable callTable;
@@ -111,15 +115,9 @@ public class McpDialog extends FormDialog {
 		readOnlyCheck = UI.checkbox(comp, tk, "Read-only");
 		Controls.onSelect(readOnlyCheck, _ -> updateState());
 		UI.filler(comp, tk);
-		widgetCombo = UI.labeledCombo(comp, tk, "Widget");
-		UI.filler(comp, tk);
-		UI.filler(comp, tk);
-		var widgetInfo = UI.label(comp, tk, "Widgets have full access to the "
-			+ "database: code that the agent writes into a widget can read and "
-			+ "change data. Thus, widgets cannot be selected in read-only mode.",
-			SWT.WRAP);
-		UI.gridData(widgetInfo, true, false).widthHint = 400;
-		UI.filler(comp, tk);
+		if (FeatureFlag.WIDGETS.isEnabled()) {
+			createWidgetCombo(comp, tk);
+		}
 
 		// status
 		statusLabel = UI.label(body, tk, "", SWT.WRAP);
@@ -137,6 +135,18 @@ public class McpDialog extends FormDialog {
 			callTable.show(service.history());
 		}
 		updateState();
+	}
+
+	private void createWidgetCombo(Composite comp, FormToolkit tk) {
+		widgetCombo = UI.labeledCombo(comp, tk, "Widget");
+		UI.filler(comp, tk);
+		UI.filler(comp, tk);
+		var info = UI.label(comp, tk, "Widgets have full access to the "
+				+ "database: code that the agent writes into a widget can read and "
+				+ "change data. Thus, widgets cannot be selected in read-only mode.",
+				SWT.WRAP);
+		UI.gridData(info, true, false).widthHint = 400;
+		UI.filler(comp, tk);
 	}
 
 	private void onStart() {
@@ -158,7 +168,7 @@ public class McpDialog extends FormDialog {
 
 		// a new widget is created before the server is started and deleted
 		// again when the server cannot be started
-		int idx = widgetCombo.getSelectionIndex();
+		int idx = widgetCombo != null ? widgetCombo.getSelectionIndex() : 0;
 		Widget widget = null;
 		if (idx == 1) {
 			var created = Widgets.create("New widget");
@@ -225,6 +235,8 @@ public class McpDialog extends FormDialog {
 	/// Shows the widget of a running server, or the widgets that can be
 	/// selected otherwise; no widget can be selected in read-only mode.
 	private void updateWidgetCombo() {
+		if (widgetCombo == null)
+			return;
 		if (service != null) {
 			var name = service.widgetId()
 					.map(id -> Widgets.get(id).map(Widget::name).orElse(id))
