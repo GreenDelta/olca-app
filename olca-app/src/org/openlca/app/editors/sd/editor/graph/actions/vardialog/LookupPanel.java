@@ -73,6 +73,7 @@ final class LookupPanel extends Panel {
 				table.setInput(rows);
 				fireChanged();
 			});
+
 		var onDelete = Actions.create(
 			"Remove row(s)", Icon.DELETE.descriptor(), () -> {
 				for (var o : Viewers.getAllSelected(table)) {
@@ -83,6 +84,7 @@ final class LookupPanel extends Panel {
 				table.setInput(rows);
 				fireChanged();
 			});
+
 		Actions.bind(table,
 			onAdd,
 			onDelete,
@@ -122,16 +124,20 @@ final class LookupPanel extends Panel {
 	public void setInput(Cell input) {
 		text.setText(eqnOf(input));
 		rows.clear();
-		var func = switch (input) {
-			case LookupEqnCell(String ignore, LookupFunc fn) -> fn;
-			case LookupCell(LookupFunc fn) -> fn;
-			case null, default -> null;
-		};
+		var func = lookupFuncOf(input);
 		if (func != null) {
 			Row.fill(func, rows);
 			typeCombo.select(func.type());
 		}
 		table.setInput(rows);
+	}
+
+	private LookupFunc lookupFuncOf(Cell cell) {
+		return switch (cell) {
+			case LookupEqnCell(String ignore, LookupFunc func) -> func;
+			case LookupCell(LookupFunc func) -> func;
+			case null, default -> null;
+		};
 	}
 
 	@Override
@@ -252,7 +258,13 @@ final class LookupPanel extends Panel {
 			combo.setItems(items);
 			combo.select(0);
 			select(LookupFunc.Type.CONTINUOUS);
-			Controls.onSelect(combo, _ -> onChange.run());
+			Controls.onSelect(combo, _ -> {
+				int idx = combo.getSelectionIndex();
+				if (idx >= 0) {
+					selected = types[idx];
+				}
+				onChange.run();
+			});
 		}
 
 		void select(LookupFunc.Type type) {

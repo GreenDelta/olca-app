@@ -23,6 +23,7 @@ import org.openlca.sd.model.Id;
 import org.openlca.sd.model.Rate;
 import org.openlca.sd.model.Stock;
 import org.openlca.sd.model.Var;
+import org.openlca.sd.model.cells.Cell;
 import org.openlca.sd.model.cells.NonNegativeCell;
 
 public class VarEditDialog extends FormDialog {
@@ -119,7 +120,7 @@ public class VarEditDialog extends FormDialog {
 		}
 
 		panels = new PanelStack(comp, tk, isStockVar);
-		panels.setInput(variable.def());
+		panels.setInput(unwrap(variable.def()));
 		panels.onChange(this::setDirty);
 		mForm.getForm().reflow(true);
 	}
@@ -177,6 +178,15 @@ public class VarEditDialog extends FormDialog {
 			editor.exec(cmd);
 		}
 		super.okPressed();
+	}
+
+	/// Removes the non-negative wrapper from the given cell. In this dialog, that
+	/// property is only controlled by the check-box: the panels work on the plain
+	/// cell, which is wrapped again, if required, when the dialog is confirmed.
+	private static Cell unwrap(Cell cell) {
+		return cell instanceof NonNegativeCell(Cell inner)
+			? unwrap(inner)
+			: cell;
 	}
 
 	private boolean isDuplicateName(Id name) {

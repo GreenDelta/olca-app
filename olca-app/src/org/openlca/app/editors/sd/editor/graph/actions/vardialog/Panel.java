@@ -40,8 +40,13 @@ sealed abstract class Panel permits EquationPanel, LookupPanel, TensorPanel {
 
 	abstract boolean isValid();
 
+	/// Sets the cell that should be edited in this panel. This is never a
+	/// `NonNegativeCell`; the `VarEditDialog` handles that property and unwraps
+	/// such cells before. Elements of a tensor can be non-negative cells though.
 	abstract void setInput(Cell cell);
 
+	/// Returns the edited cell. Panels should not wrap it into a
+	/// `NonNegativeCell`, this is done in the `VarEditDialog` when required.
 	abstract Cell getCell();
 
 	String eqnOf(Cell cell) {

@@ -11,7 +11,6 @@ import org.openlca.app.util.UI;
 import org.openlca.sd.model.cells.Cell;
 import org.openlca.sd.model.cells.LookupCell;
 import org.openlca.sd.model.cells.LookupEqnCell;
-import org.openlca.sd.model.cells.NonNegativeCell;
 import org.openlca.sd.model.cells.TensorCell;
 import org.openlca.sd.model.cells.TensorEqnCell;
 
@@ -101,7 +100,6 @@ class PanelStack {
 
 		static PanelType of(Cell cell) {
 			return switch (cell) {
-				case NonNegativeCell(Cell inner) -> of(inner);
 				case LookupCell ignored -> LOOKUP;
 				case LookupEqnCell ignored -> LOOKUP;
 				case TensorCell ignored -> TENSOR;
