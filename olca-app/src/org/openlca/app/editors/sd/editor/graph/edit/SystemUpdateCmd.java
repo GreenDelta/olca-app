@@ -33,6 +33,7 @@ public class SystemUpdateCmd extends Command {
 	@Override
 	public void execute() {
 		var binding = node.binding();
+		binding.setAllocation(data.allocation());
 		binding.setAmount(data.amount());
 		binding.setAmountVar(data.amountVar());
 		binding.varBindings().clear();

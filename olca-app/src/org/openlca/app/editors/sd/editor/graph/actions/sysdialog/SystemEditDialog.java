@@ -24,7 +24,9 @@ import org.openlca.app.util.Actions;
 import org.openlca.app.util.MsgBox;
 import org.openlca.app.util.UI;
 import org.openlca.app.viewers.Viewers;
+import org.openlca.app.viewers.combo.AllocationCombo;
 import org.openlca.app.viewers.tables.Tables;
+import org.openlca.core.model.AllocationMethod;
 import org.openlca.core.model.Flow;
 import org.openlca.core.model.ProductSystem;
 import org.openlca.sd.model.Id;
@@ -65,6 +67,7 @@ public class SystemEditDialog extends FormDialog {
 		this.location = null;
 		var b = node.binding();
 		this.working = new SystemBinding(b.system());
+		working.setAllocation(b.allocation());
 		working.setAmount(b.amount());
 		working.setAmountVar(b.amountVar());
 		working.varBindings().addAll(b.varBindings());
@@ -83,7 +86,7 @@ public class SystemEditDialog extends FormDialog {
 
 	@Override
 	protected Point getInitialSize() {
-		return new Point(600, 500);
+		return new Point(700, 550);
 	}
 
 	@Override
@@ -151,6 +154,15 @@ public class SystemEditDialog extends FormDialog {
 		varBtn.addListener(SWT.Selection, _ ->
 			VarSelectDialog.selectFrom(model)
 				.ifPresent(id -> amountText.setText(id.label())));
+
+		// allocation method
+		UI.filler(comp, tk);
+		UI.label(comp, tk, M.AllocationMethod);
+		var allocationCombo = new AllocationCombo(
+			comp, AllocationMethod.values());
+		allocationCombo.setNullable(false);
+		allocationCombo.select(working.allocation());
+		allocationCombo.addSelectionChangedListener(working::setAllocation);
 	}
 
 	private void createBindingsSection(Composite body, FormToolkit tk) {

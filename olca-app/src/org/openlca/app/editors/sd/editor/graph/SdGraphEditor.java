@@ -49,7 +49,7 @@ public class SdGraphEditor extends GraphicalEditor {
 		// this sets the parent editor to dirty whenever there was a command
 		// executed; when we have non-editing commands later, we may need to
 		// filter them here
-		getCommandStack().addCommandStackEventListener(e -> parent.setDirty());
+		getCommandStack().addCommandStackEventListener(_ -> parent.setDirty());
 	}
 
 	@Override
@@ -74,7 +74,7 @@ public class SdGraphEditor extends GraphicalEditor {
 		var viewer = getGraphicalViewer();
 		var control = viewer.getControl();
 		control.setBackground(theme.backgroundColor());
-		control.addPaintListener(e -> {
+		control.addPaintListener(_ -> {
 			if (!control.isDisposed()) {
 				control.setBackground(theme.backgroundColor());
 			}
