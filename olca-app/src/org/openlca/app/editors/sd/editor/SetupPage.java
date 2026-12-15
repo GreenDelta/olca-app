@@ -113,6 +113,15 @@ class SetupPage extends FormPage {
 		UI.filler(comp, tk);
 
 		UI.filler(comp, tk);
+		var regioCheck = UI.checkbox(comp, tk, M.RegionalizedCalculation);
+		regioCheck.setSelection(model.lca().withRegionalization());
+		Controls.onSelect(regioCheck, _ -> {
+			model.lca().withRegionalization(regioCheck.getSelection());
+			editor.setDirty();
+		});
+		UI.filler(comp, tk);
+
+		UI.filler(comp, tk);
 		var btn = UI.button(comp, tk, "Run simulation");
 		btn.setImage(Icon.RUN.get());
 		Controls.onSelect(btn, _ -> runSimulation());
