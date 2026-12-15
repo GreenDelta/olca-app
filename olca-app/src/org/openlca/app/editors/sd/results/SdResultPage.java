@@ -48,6 +48,9 @@ class SdResultPage extends FormPage {
 		if (result != null && result.hasImpactResults()) {
 			impactChartSection(body, tk);
 		}
+		if (result != null && result.hasCosts()) {
+			costChartSection(body, tk);
+		}
 	}
 
 	private void infoSection(Composite body, FormToolkit tk) {
@@ -153,6 +156,12 @@ class SdResultPage extends FormPage {
 				chart.show(impacts.get(idx));
 			}
 		});
+	}
+
+	private void costChartSection(Composite body, FormToolkit tk) {
+		var comp = UI.formSection(body, tk, M.NetCosts);
+		UI.gridLayout(comp, 1);
+		new ResultChart(comp, result).showCosts();
 	}
 
 	private record VarsCount(

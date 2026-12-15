@@ -122,6 +122,15 @@ class SetupPage extends FormPage {
 		UI.filler(comp, tk);
 
 		UI.filler(comp, tk);
+		var costCheck = UI.checkbox(comp, tk, M.IncludeCostCalculation);
+		costCheck.setSelection(model.lca().withCosts());
+		Controls.onSelect(costCheck, _ -> {
+			model.lca().withCosts(costCheck.getSelection());
+			editor.setDirty();
+		});
+		UI.filler(comp, tk);
+
+		UI.filler(comp, tk);
 		var btn = UI.button(comp, tk, "Run simulation");
 		btn.setImage(Icon.RUN.get());
 		Controls.onSelect(btn, _ -> runSimulation());

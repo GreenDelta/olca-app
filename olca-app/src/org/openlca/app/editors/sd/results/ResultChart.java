@@ -11,9 +11,11 @@ import org.eclipse.nebula.visualization.xygraph.figures.XYGraph;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.widgets.Canvas;
 import org.eclipse.swt.widgets.Composite;
+import org.openlca.app.M;
 import org.openlca.app.preferences.Theme;
 import org.openlca.app.util.Colors;
 import org.openlca.app.util.ErrorReporter;
+import org.openlca.app.util.Labels;
 import org.openlca.app.util.UI;
 import org.openlca.core.model.descriptors.ImpactDescriptor;
 import org.openlca.sd.interop.CoupledResult;
@@ -72,16 +74,23 @@ class ResultChart {
 	}
 
 	void show(ImpactDescriptor d) {
+		showArea(d.name, d.referenceUnit, result.impactResultsOf(d));
+	}
+
+	void showCosts() {
+		showArea(M.NetCosts,
+			Labels.getReferenceCurrencyCode(), result.costResults());
+	}
+
+	private void showArea(String title, String unit, double[] ys) {
 		clear();
-		var unit = d.referenceUnit;
 		graph.getPrimaryYAxis().setTitle(unit != null ? unit : "");
-		double[] ys = result.impactResultsOf(d);
 
 		var range = ChartRange.of(ys);
 		graph.getPrimaryYAxis()
 			.setRange(range.min(), range.max());
 
-		var trace = createTrace(d.name, ys);
+		var trace = createTrace(title, ys);
 		trace.setTraceType(Trace.TraceType.LINE_AREA);
 		trace.setAreaAlpha(50);
 		trace.setLineWidth(2);
