@@ -26,6 +26,8 @@ import org.openlca.app.viewers.tables.modify.ModifySupport;
 import org.openlca.commons.Strings;
 import org.openlca.sd.model.LookupFunc;
 import org.openlca.sd.model.SdModel;
+import org.openlca.sd.model.Stock;
+import org.openlca.sd.model.Var;
 import org.openlca.sd.model.cells.Cell;
 import org.openlca.sd.model.cells.LookupCell;
 import org.openlca.sd.model.cells.LookupEqnCell;
@@ -38,7 +40,7 @@ final class LookupPanel extends Panel {
 	private final List<Row> rows = new ArrayList<>();
 
 	LookupPanel(
-		Composite parent, FormToolkit tk, SdModel model, boolean stockVar
+		Composite parent, FormToolkit tk, SdModel model, Var variable
 	) {
 		super(UI.composite(parent, tk));
 		var comp = composite();
@@ -47,12 +49,13 @@ final class LookupPanel extends Panel {
 		UI.label(comp, tk, "Equation for x");
 		text = new StyledText(comp, SWT.BORDER | SWT.MULTI);
 		var gd = UI.gridData(text, true, false);
-		gd.heightHint = stockVar ? 45 : 80;
+		gd.heightHint = variable instanceof Stock ? 45 : 80;
 		// avoid horizontal growing
 		// https://bugs.eclipse.org/bugs/show_bug.cgi?id=215997
 		gd.widthHint = 1;
 
 		EquationStyler.on(text, model);
+		EquationProposals.on(text, model, variable);
 		text.addModifyListener(_ -> fireChanged());
 
 		typeCombo = new TypeCombo(comp, this::fireChanged);

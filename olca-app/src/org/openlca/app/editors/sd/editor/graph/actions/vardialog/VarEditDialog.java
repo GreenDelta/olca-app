@@ -112,14 +112,12 @@ public class VarEditDialog extends FormDialog {
 			variable.def() instanceof NonNegativeCell);
 		Controls.onSelect(nonNegativeCheck, _ -> setDirty());
 
-		boolean isStockVar = false;
 		if (variable instanceof Stock stock) {
-			isStockVar = true;
 			new StockFlowPanel(editor.graph().model(), stock)
 				.render(comp, tk, this::setDirty);
 		}
 
-		panels = new PanelStack(comp, tk, editor.graph().model(), isStockVar);
+		panels = new PanelStack(comp, tk, editor.graph().model(), variable);
 		panels.setInput(unwrap(variable.def()));
 		panels.onChange(this::setDirty);
 		mForm.getForm().reflow(true);
