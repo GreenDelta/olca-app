@@ -6,13 +6,14 @@ import org.eclipse.swt.widgets.Composite;
 import org.eclipse.ui.forms.widgets.FormToolkit;
 import org.openlca.app.util.UI;
 import org.openlca.commons.Strings;
+import org.openlca.sd.model.SdModel;
 import org.openlca.sd.model.cells.Cell;
 
 final class EquationPanel extends Panel {
 
 	private final StyledText text;
 
-	EquationPanel(Composite parent, FormToolkit tk) {
+	EquationPanel(Composite parent, FormToolkit tk, SdModel model) {
 		super(UI.composite(parent, tk));
 		var comp = composite();
 		UI.gridLayout(comp, 1, 5, 0);
@@ -24,6 +25,7 @@ final class EquationPanel extends Panel {
 		// avoid horizontal growing
 		// https://bugs.eclipse.org/bugs/show_bug.cgi?id=215997
 		gd.widthHint = 1;
+		EquationStyler.on(text, model);
 		text.addModifyListener(_ -> fireChanged());
 	}
 

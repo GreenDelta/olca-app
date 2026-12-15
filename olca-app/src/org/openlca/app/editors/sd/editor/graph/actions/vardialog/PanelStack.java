@@ -8,6 +8,7 @@ import org.eclipse.swt.widgets.Composite;
 import org.eclipse.ui.forms.widgets.FormToolkit;
 import org.openlca.app.util.Controls;
 import org.openlca.app.util.UI;
+import org.openlca.sd.model.SdModel;
 import org.openlca.sd.model.cells.Cell;
 import org.openlca.sd.model.cells.LookupCell;
 import org.openlca.sd.model.cells.LookupEqnCell;
@@ -28,7 +29,9 @@ class PanelStack {
 	private Cell input;
 	private Runnable onChange;
 
-	PanelStack(Composite comp, FormToolkit tk, boolean stockVar) {
+	PanelStack(
+		Composite comp, FormToolkit tk, SdModel model, boolean stockVar
+	) {
 
 		combo = UI.labeledCombo(comp, tk, "Type");
 		combo.setItems(PanelType.items());
@@ -45,9 +48,9 @@ class PanelStack {
 		stackLayout = new StackLayout();
 		stack.setLayout(stackLayout);
 
-		equationPanel = new EquationPanel(stack, tk);
-		lookupPanel = new LookupPanel(stack, tk, stockVar);
-		tensorPanel = new TensorPanel(stack, tk, stockVar);
+		equationPanel = new EquationPanel(stack, tk, model);
+		lookupPanel = new LookupPanel(stack, tk, model, stockVar);
+		tensorPanel = new TensorPanel(stack, tk, model, stockVar);
 		List.of(equationPanel, lookupPanel, tensorPanel)
 			.forEach(p -> p.onChange(this::fireChanged));
 

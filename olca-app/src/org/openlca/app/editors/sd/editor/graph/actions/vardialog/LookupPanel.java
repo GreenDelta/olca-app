@@ -25,6 +25,7 @@ import org.openlca.app.viewers.tables.modify.DoubleModifier;
 import org.openlca.app.viewers.tables.modify.ModifySupport;
 import org.openlca.commons.Strings;
 import org.openlca.sd.model.LookupFunc;
+import org.openlca.sd.model.SdModel;
 import org.openlca.sd.model.cells.Cell;
 import org.openlca.sd.model.cells.LookupCell;
 import org.openlca.sd.model.cells.LookupEqnCell;
@@ -36,7 +37,9 @@ final class LookupPanel extends Panel {
 	private final TypeCombo typeCombo;
 	private final List<Row> rows = new ArrayList<>();
 
-	LookupPanel(Composite parent, FormToolkit tk, boolean stockVar) {
+	LookupPanel(
+		Composite parent, FormToolkit tk, SdModel model, boolean stockVar
+	) {
 		super(UI.composite(parent, tk));
 		var comp = composite();
 		UI.gridLayout(comp, 1, 5, 0);
@@ -49,6 +52,7 @@ final class LookupPanel extends Panel {
 		// https://bugs.eclipse.org/bugs/show_bug.cgi?id=215997
 		gd.widthHint = 1;
 
+		EquationStyler.on(text, model);
 		text.addModifyListener(_ -> fireChanged());
 
 		typeCombo = new TypeCombo(comp, this::fireChanged);

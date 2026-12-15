@@ -119,7 +119,7 @@ public class VarEditDialog extends FormDialog {
 				.render(comp, tk, this::setDirty);
 		}
 
-		panels = new PanelStack(comp, tk, isStockVar);
+		panels = new PanelStack(comp, tk, editor.graph().model(), isStockVar);
 		panels.setInput(unwrap(variable.def()));
 		panels.onChange(this::setDirty);
 		mForm.getForm().reflow(true);
