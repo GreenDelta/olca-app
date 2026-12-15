@@ -7,7 +7,6 @@ import org.eclipse.draw2d.ToolbarLayout;
 import org.openlca.sd.model.LookupFunc;
 import org.openlca.sd.model.Tensor;
 import org.openlca.sd.model.Var;
-import org.openlca.sd.model.cells.BoolCell;
 import org.openlca.sd.model.cells.Cell;
 import org.openlca.sd.model.cells.EmptyCell;
 import org.openlca.sd.model.cells.EqnCell;
@@ -31,7 +30,6 @@ class VarToolTip extends Figure {
 
 	private String contentOf(Cell cell) {
 		return switch (cell) {
-			case BoolCell(boolean bool) -> Boolean.toString(bool);
 			case EmptyCell ignore -> "<empty>";
 			case EqnCell(String eqn) -> eqn;
 			case LookupCell ignore -> "x -> y";

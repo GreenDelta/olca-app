@@ -8,12 +8,11 @@ import java.util.Map;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
-import org.openlca.sd.interop.CoupledResult;
 import org.openlca.commons.Strings;
 import org.openlca.io.xls.Excel;
+import org.openlca.sd.interop.CoupledResult;
 import org.openlca.sd.model.Tensor;
 import org.openlca.sd.model.Var;
-import org.openlca.sd.model.cells.BoolCell;
 import org.openlca.sd.model.cells.Cell;
 import org.openlca.sd.model.cells.EqnCell;
 import org.openlca.sd.model.cells.NumCell;
@@ -108,7 +107,6 @@ class XlsVarSheet {
 	private void put(int row, int col, Cell cell) {
 		switch (cell) {
 			case NumCell(double num) -> Excel.cell(sheet, row, col, num);
-			case BoolCell(boolean bool) -> Excel.cell(sheet, row, col, bool);
 			case EqnCell(String eqn) -> Excel.cell(sheet, row, col, eqn);
 			case null, default -> {
 			}

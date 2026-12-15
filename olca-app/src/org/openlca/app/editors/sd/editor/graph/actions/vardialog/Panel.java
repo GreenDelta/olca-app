@@ -3,7 +3,6 @@ package org.openlca.app.editors.sd.editor.graph.actions.vardialog;
 import org.eclipse.swt.widgets.Composite;
 import org.openlca.sd.model.LookupFunc;
 import org.openlca.sd.model.Tensor;
-import org.openlca.sd.model.cells.BoolCell;
 import org.openlca.sd.model.cells.Cell;
 import org.openlca.sd.model.cells.EmptyCell;
 import org.openlca.sd.model.cells.EqnCell;
@@ -51,7 +50,6 @@ sealed abstract class Panel permits EquationPanel, LookupPanel, TensorPanel {
 
 	String eqnOf(Cell cell) {
 		return switch (cell) {
-			case BoolCell(boolean b) -> Boolean.toString(b);
 			case EmptyCell ignore -> "";
 			case EqnCell(String eqn) -> eqn != null ? eqn : "";
 			case LookupCell ignore -> "";
