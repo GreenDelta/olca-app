@@ -1,8 +1,12 @@
 package org.openlca.app.editors.sd.editor.graph;
 
 import org.eclipse.core.runtime.IProgressMonitor;
+import org.eclipse.draw2d.ConnectionLayer;
+import org.eclipse.draw2d.FanRouter;
 import org.eclipse.gef.DefaultEditDomain;
+import org.eclipse.gef.LayerConstants;
 import org.eclipse.gef.commands.Command;
+import org.eclipse.gef.editparts.LayerManager;
 import org.eclipse.gef.tools.PanningSelectionTool;
 import org.eclipse.gef.ui.parts.GraphicalEditor;
 import org.eclipse.jface.viewers.ISelection;
@@ -75,6 +79,15 @@ public class SdGraphEditor extends GraphicalEditor {
 				control.setBackground(theme.backgroundColor());
 			}
 		});
+
+		// there can be multiple links between the same two nodes, e.g. when a
+		// stock is used in the equation of its output flow. The router fans
+		// them out, so that they do not hide each other.
+		if (viewer.getRootEditPart() instanceof LayerManager layers
+			&& layers.getLayer(LayerConstants.CONNECTION_LAYER)
+			instanceof ConnectionLayer layer) {
+			layer.setConnectionRouter(new FanRouter());
+		}
 
 		var menu = new ContextMenu(viewer, getActionRegistry());
 		viewer.setContextMenu(menu);

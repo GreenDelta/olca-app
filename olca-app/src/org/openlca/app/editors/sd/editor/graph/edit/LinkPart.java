@@ -8,8 +8,10 @@ import org.eclipse.gef.editparts.AbstractConnectionEditPart;
 import org.eclipse.swt.SWT;
 import org.openlca.app.components.graphics.themes.Theme;
 import org.openlca.app.components.graphics.themes.Theme.Box;
+import org.openlca.app.editors.sd.editor.graph.model.LinkType;
 import org.openlca.app.editors.sd.editor.graph.model.VarLink;
 import org.openlca.sd.model.Auxil;
+import org.openlca.sd.model.Rate;
 import org.openlca.sd.model.Stock;
 
 class LinkPart extends AbstractConnectionEditPart {
@@ -53,14 +55,19 @@ class LinkPart extends AbstractConnectionEditPart {
 			return;
 		}
 
-		// we just re-use the colors from the theme here,
-		// the flow types have no specific meaning
-		var color = switch (link.source().variable()) {
-			case Auxil ignore -> theme.boxBorderColor(Box.RESULT);
-			case Stock ignore -> theme.boxBorderColor(Box.DEFAULT);
-			default -> theme.boxBorderColor(Box.SUB_SYSTEM);
+		// we just re-use the colors from the theme here, the box types have no
+		// specific meaning. Links between stocks and flows always have the color
+		// of the flow; other links have the color of the variable that is used.
+		boolean isStockFlow = link.type() == LinkType.STOCK_IO;
+		var box = isStockFlow
+			? Box.SUB_SYSTEM
+			: switch (link.source().variable()) {
+				case Auxil ignore -> Box.RESULT;
+				case Stock ignore -> Box.DEFAULT;
+				case Rate ignore -> Box.SUB_SYSTEM;
 		};
-		con.setForegroundColor(color);
+		con.setForegroundColor(theme.boxBorderColor(box));
+		con.setLineWidth(isStockFlow ? 2 : 1);
 	}
 
 }
