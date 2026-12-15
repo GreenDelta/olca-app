@@ -1,6 +1,10 @@
 package org.openlca.app.editors.sd.editor.graph.actions.vardialog;
 
+import org.eclipse.swt.SWT;
+import org.eclipse.swt.custom.StyledText;
 import org.eclipse.swt.widgets.Composite;
+import org.eclipse.ui.forms.widgets.FormToolkit;
+import org.openlca.app.util.UI;
 import org.openlca.sd.model.LookupFunc;
 import org.openlca.sd.model.Tensor;
 import org.openlca.sd.model.cells.Cell;
@@ -17,10 +21,33 @@ import org.openlca.sd.model.cells.TensorEqnCell;
 sealed abstract class Panel permits EquationPanel, LookupPanel, TensorPanel {
 
 	private final Composite composite;
+	private final FormToolkit tk;
+	private final EditContext context;
 	private Runnable onChange;
 
-	Panel(Composite composite) {
-		this.composite = composite;
+	Panel(Composite parent, FormToolkit tk, EditContext context) {
+		this.tk = tk;
+		this.context = context;
+		composite = UI.composite(parent, tk);
+		UI.gridLayout(composite, 1, 5, 0);
+		UI.gridData(composite, true, true);
+	}
+
+	/// Creates the text field for the equation of this panel. With
+	/// `SWT.DEFAULT` as height, it fills the available space.
+	final StyledText createEquationText(int height) {
+		var text = new StyledText(composite, SWT.BORDER | SWT.MULTI | SWT.WRAP);
+		tk.adapt(text);
+		var gd = UI.gridData(text, true, height == SWT.DEFAULT);
+		gd.heightHint = height;
+		// avoid horizontal growing
+		// https://bugs.eclipse.org/bugs/show_bug.cgi?id=215997
+		gd.widthHint = 1;
+
+		EquationStyler.on(text, context.model());
+		EquationProposals.on(text, context);
+		text.addModifyListener(_ -> fireChanged());
+		return text;
 	}
 
 	final Composite composite() {

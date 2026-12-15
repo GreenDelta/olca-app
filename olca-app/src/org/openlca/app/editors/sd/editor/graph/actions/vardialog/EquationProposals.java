@@ -12,16 +12,14 @@ import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Control;
 import org.openlca.sd.eqn.EqnProposal;
-import org.openlca.sd.model.SdModel;
-import org.openlca.sd.model.Var;
+import org.openlca.sd.eqn.EqnProposer;
 
 /// Adds completion proposals to a text field with an equation. The proposals
 /// are shown while typing or when pressing `Ctrl + Space`.
 final class EquationProposals implements IContentProposalProvider {
 
 	private final StyledText text;
-	private final SdModel model;
-	private final Var variable;
+	private final EqnProposer proposer;
 	private final ContentProposalAdapter adapter;
 
 	/// Is true when the user explicitly asked for proposals. Only then we show
@@ -29,10 +27,10 @@ final class EquationProposals implements IContentProposalProvider {
 	/// also stay open after typing a space, for example.
 	private boolean isExplicit;
 
-	private EquationProposals(StyledText text, SdModel model, Var variable) {
+	private EquationProposals(StyledText text, EditContext context) {
 		this.text = text;
-		this.model = model;
-		this.variable = variable;
+		this.proposer = new EqnProposer(
+			context.model(), context.variable().name());
 
 		adapter = new ContentProposalAdapter(
 			text,
@@ -53,10 +51,9 @@ final class EquationProposals implements IContentProposalProvider {
 		text.addVerifyKeyListener(this::onKey);
 	}
 
-	/// Adds the proposals to the given text. The given variable is the variable
-	/// for which the equation is edited.
-	static void on(StyledText text, SdModel model, Var variable) {
-		new EquationProposals(text, model, variable);
+	/// Adds the proposals to the given text.
+	static void on(StyledText text, EditContext context) {
+		new EquationProposals(text, context);
 	}
 
 	/// The characters that open the popup when they are typed.
@@ -93,8 +90,7 @@ final class EquationProposals implements IContentProposalProvider {
 
 	@Override
 	public IContentProposal[] getProposals(String contents, int position) {
-		var proposals = EqnProposal.of(
-			model, variable.name(), contents, position);
+		var proposals = proposer.at(contents, position);
 		if (!isExplicit && !proposals.isEmpty()) {
 			var first = proposals.getFirst();
 			if (first.start() == position)

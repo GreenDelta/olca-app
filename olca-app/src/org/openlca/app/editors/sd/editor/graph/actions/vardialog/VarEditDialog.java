@@ -117,7 +117,8 @@ public class VarEditDialog extends FormDialog {
 				.render(comp, tk, this::setDirty);
 		}
 
-		panels = new PanelStack(comp, tk, editor.graph().model(), variable);
+		var context = new EditContext(editor.graph().model(), variable);
+		panels = new PanelStack(comp, tk, context);
 		panels.setInput(unwrap(variable.def()));
 		panels.onChange(this::setDirty);
 		mForm.getForm().reflow(true);

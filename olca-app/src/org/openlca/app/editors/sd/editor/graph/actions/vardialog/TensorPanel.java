@@ -14,7 +14,6 @@ import org.eclipse.ui.forms.widgets.FormToolkit;
 import org.openlca.app.util.UI;
 import org.openlca.sd.model.Dimension;
 import org.openlca.sd.model.Id;
-import org.openlca.sd.model.SdModel;
 import org.openlca.sd.model.Subscript;
 import org.openlca.sd.model.Tensor;
 import org.openlca.sd.model.cells.Cell;
@@ -31,24 +30,13 @@ final class TensorPanel extends Panel {
 	private final List<Row> data = new ArrayList<>();
 	private Cell input;
 
-	TensorPanel(
-		Composite parent, FormToolkit tk, SdModel model, boolean stockVar
-	) {
-		super(UI.composite(parent, tk));
+	TensorPanel(Composite parent, FormToolkit tk, EditContext context) {
+		super(parent, tk, context);
 		var comp = composite();
-		UI.gridLayout(comp, 1, 5, 0);
-		UI.gridData(comp, true, true);
-
 		UI.label(comp, tk, "Equation for updating the array values");
-		text = new StyledText(comp, SWT.BORDER | SWT.MULTI | SWT.WRAP);
+		text = createEquationText(context.isStock() ? 50 : 80);
 		text.setEditable(false);
 		text.setEnabled(false);
-		var gd = UI.gridData(text, true, false);
-		gd.heightHint = stockVar ? 50 : 80;
-		// avoid horizontal growing
-		// https://bugs.eclipse.org/bugs/show_bug.cgi?id=215997
-		gd.widthHint = 1;
-		EquationStyler.on(text, model);
 
 		UI.label(comp, tk, "Array values");
 		table = new TableViewer(comp, SWT.BORDER | SWT.FULL_SELECTION);
