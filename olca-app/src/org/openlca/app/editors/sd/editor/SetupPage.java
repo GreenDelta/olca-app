@@ -1,5 +1,8 @@
 package org.openlca.app.editors.sd.editor;
 
+import java.util.HashSet;
+import java.util.Set;
+
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.jface.operation.IRunnableWithProgress;
 import org.eclipse.swt.widgets.Composite;
@@ -10,6 +13,8 @@ import org.openlca.app.App;
 import org.openlca.app.M;
 import org.openlca.app.db.Database;
 import org.openlca.app.db.Libraries;
+import org.openlca.app.editors.sd.editor.graph.actions.sysdialog.VarBindingDialog;
+import org.openlca.app.editors.sd.editor.graph.actions.sysdialog.VarBindingTable;
 import org.openlca.app.editors.sd.results.SdResultEditor;
 import org.openlca.app.rcp.images.Icon;
 import org.openlca.app.util.Controls;
@@ -21,17 +26,21 @@ import org.openlca.commons.Strings;
 import org.openlca.core.database.IDatabase;
 import org.openlca.core.database.ImpactMethodDao;
 import org.openlca.core.math.SystemCalculator;
+import org.openlca.core.model.descriptors.ImpactMethodDescriptor;
 import org.openlca.sd.interop.CoupledSimulator;
 import org.openlca.sd.interop.Progress;
 import org.openlca.sd.model.EntityRef;
 import org.openlca.sd.model.SdModel;
 import org.openlca.sd.model.SimSpecs;
+import org.openlca.sd.model.VarBinding;
 
 class SetupPage extends FormPage {
 
 	private final SdModelEditor editor;
 	private final SdModel model;
 	private final IDatabase db;
+	private final Set<String> impactIds = new HashSet<>();
+	private VarBindingTable bindingTable;
 
 	SetupPage(SdModelEditor editor) {
 		super(editor, "SdSetupPage", M.CalculationSetup);
@@ -46,6 +55,34 @@ class SetupPage extends FormPage {
 		var tk = mForm.getToolkit();
 		var body = UI.body(form, tk);
 		infoSection(body, tk);
+		bindingTable = new VarBindingTable(
+			model.lca().paramBindings(), () -> VarBindingDialog.create(model))
+			.withActiveCheck(this::isActive)
+			.onChange(editor::setDirty)
+			.render(body, tk);
+	}
+
+	@Override
+	public void setActive(boolean active) {
+		super.setActive(active);
+		// variables could have been renamed or deleted in the model graph
+		if (active && bindingTable != null) {
+			bindingTable.refresh();
+		}
+	}
+
+	private boolean isActive(VarBinding binding) {
+		return binding.context() == null
+			|| impactIds.contains(binding.context().refId());
+	}
+
+	private void updateImpactIds(ImpactMethodDescriptor method) {
+		impactIds.clear();
+		if (method == null)
+			return;
+		new ImpactMethodDao(db)
+			.getCategoryDescriptors(method.id)
+			.forEach(d -> impactIds.add(d.refId));
 	}
 
 	private void infoSection(Composite body, FormToolkit tk) {
@@ -159,13 +196,20 @@ class SetupPage extends FormPage {
 			methods.stream()
 				.filter(m -> methodRef.refId().equals(m.refId))
 				.findFirst()
-				.ifPresent(combo::select);
+				.ifPresent(method -> {
+					combo.select(method);
+					updateImpactIds(method);
+				});
 		}
 		combo.addSelectionChangedListener(d -> {
 			if (d == null) {
 				model.lca().impactMethod(null);
 			} else {
 				model.lca().impactMethod(EntityRef.of(d));
+			}
+			updateImpactIds(d);
+			if (bindingTable != null) {
+				bindingTable.refresh();
 			}
 			editor.setDirty();
 		});

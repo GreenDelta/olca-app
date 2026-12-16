@@ -1,10 +1,9 @@
 package org.openlca.app.editors.sd.editor.graph.actions.sysdialog;
 
-import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 import org.eclipse.jface.dialogs.IDialogConstants;
 import org.eclipse.jface.viewers.ArrayContentProvider;
@@ -19,39 +18,52 @@ import org.eclipse.swt.widgets.Shell;
 import org.eclipse.ui.forms.FormDialog;
 import org.eclipse.ui.forms.IManagedForm;
 import org.eclipse.ui.forms.widgets.FormToolkit;
-import org.openlca.app.db.Database;
+import org.openlca.app.M;
 import org.openlca.app.rcp.images.Icon;
 import org.openlca.app.util.ErrorReporter;
 import org.openlca.app.util.UI;
 import org.openlca.app.viewers.Viewers;
 import org.openlca.commons.Strings;
-import org.openlca.core.model.ParameterRedef;
-import org.openlca.core.model.ProductSystem;
-import org.openlca.core.model.descriptors.Descriptor;
-import org.openlca.sd.model.EntityRef;
 import org.openlca.sd.model.Id;
 import org.openlca.sd.model.SdModel;
 import org.openlca.sd.model.SystemBinding;
 import org.openlca.sd.model.VarBinding;
-import org.openlca.util.ParameterRedefSets;
 
 public class VarBindingDialog extends FormDialog {
 
 	private Id selectedVarId;
-	private ParameterRedef selectedParam;
+	private BindableParam selectedParam;
 	private VarBinding result;
 
 	private final SdModel model;
-	private final List<ParameterRedef> params;
+	private final List<BindableParam> params;
 
 	private TableViewer paramsTable;
 
+	/// Creates a binding of a parameter for a single product system.
 	public static Optional<VarBinding> create(
 		SdModel model, SystemBinding binding
 	) {
+		return open(model, binding.varBindings(), () -> BindableParam.of(binding));
+	}
+
+	/// Creates a binding of a parameter for all product systems of the model.
+	public static Optional<VarBinding> create(SdModel model) {
+		return open(
+			model, model.lca().paramBindings(), () -> BindableParam.of(model));
+	}
+
+	private static Optional<VarBinding> open(
+		SdModel model,
+		List<VarBinding> existing,
+		Supplier<List<BindableParam>> params
+	) {
 		try {
-			var params = getFreeParamsOf(binding);
-			var dialog = new VarBindingDialog(model, params);
+			var free = params.get()
+				.stream()
+				.filter(p -> !p.isBoundIn(existing))
+				.toList();
+			var dialog = new VarBindingDialog(model, free);
 			return dialog.open() == OK
 				? Optional.ofNullable(dialog.result)
 				: Optional.empty();
@@ -61,49 +73,7 @@ public class VarBindingDialog extends FormDialog {
 		}
 	}
 
-	private static List<ParameterRedef> getFreeParamsOf(SystemBinding binding) {
-		var db = Database.get();
-		var sysRef = binding.system();
-		if (sysRef == null || db == null) return List.of();
-		var system = db.get(ProductSystem.class, sysRef.refId());
-		if (system == null) return List.of();
-
-		var all = ParameterRedefSets.allOf(
-			db, Descriptor.of(system)).parameters;
-
-		Function<ParameterRedef, String> keyFn = p -> {
-			if (Strings.isBlank(p.name))
-				return "--";
-			var name = p.name.strip().toLowerCase();
-			return p.contextId == null
-				? name
-				: name + "//" + p.contextId;
-		};
-
-		// build bound set from existing VarBindings
-		var bound = new HashSet<String>();
-		for (var vb : binding.varBindings()) {
-			if (Strings.isBlank(vb.parameter())) continue;
-			var name = vb.parameter().strip().toLowerCase();
-			if (vb.context() == null) {
-				bound.add(name);
-			} else {
-				var ctx = db.get(
-					vb.context().type().getModelClass(),
-					vb.context().refId());
-				bound.add(ctx != null
-					? name + "//" + ctx.id
-					: name);
-			}
-		}
-
-		return all.stream()
-			.filter(p -> !bound.contains(keyFn.apply(p)))
-			.sorted((pi, pj) -> Strings.compareIgnoreCase(pi.name, pj.name))
-			.toList();
-	}
-
-	private VarBindingDialog(SdModel model, List<ParameterRedef> params) {
+	private VarBindingDialog(SdModel model, List<BindableParam> params) {
 		super(UI.shell());
 		this.model = model;
 		this.params = params;
@@ -147,7 +117,7 @@ public class VarBindingDialog extends FormDialog {
 		UI.gridData(comp, true, true);
 		UI.gridLayout(comp, 1);
 
-		UI.label(comp, tk, "System parameter");
+		UI.label(comp, tk, M.Parameter);
 
 		var paramsFilter = UI.searchText(comp, tk);
 		UI.gridData(paramsFilter, true, false);
@@ -157,14 +127,16 @@ public class VarBindingDialog extends FormDialog {
 
 		paramsTable = new TableViewer(
 			comp, SWT.BORDER | SWT.SINGLE | SWT.FULL_SELECTION);
-		UI.gridData(paramsTable.getControl(), true, true);
+		var gd = UI.gridData(paramsTable.getControl(), true, true);
+		gd.heightHint = 1;
+		gd.widthHint = 1;
 		paramsTable.setContentProvider(ArrayContentProvider.getInstance());
 		paramsTable.setLabelProvider(new ParamLabel());
 		paramsTable.setInput(params);
 
 		paramsTable.addSelectionChangedListener(e -> {
 			var selected = Viewers.getFirstSelected(paramsTable);
-			if (selected instanceof ParameterRedef param) {
+			if (selected instanceof BindableParam param) {
 				selectedParam = param;
 				checkOk();
 			}
@@ -177,8 +149,8 @@ public class VarBindingDialog extends FormDialog {
 			return;
 		}
 		var f = text.strip().toLowerCase();
-		Predicate<ParameterRedef> matcher = (p) -> !Strings.isBlank(p.name)
-			&& p.name.toLowerCase().contains(f);
+		Predicate<BindableParam> matcher = p ->
+			p.name().toLowerCase().contains(f);
 
 		// remove the selection if it does not match the filter
 		if (selectedParam != null && !matcher.test(selectedParam)) {
@@ -204,23 +176,7 @@ public class VarBindingDialog extends FormDialog {
 	protected void okPressed() {
 		if (selectedVarId == null || selectedParam == null)
 			return;
-
-		// resolve context from the selected ParameterRedef
-		EntityRef context = null;
-		if (selectedParam.contextId != null
-			&& selectedParam.contextType != null) {
-			var db = Database.get();
-			if (db != null) {
-				var ctx = db.getDescriptor(
-					selectedParam.contextType.getModelClass(),
-					selectedParam.contextId);
-				if (ctx != null) {
-					context = EntityRef.of(ctx);
-				}
-			}
-		}
-
-		result = new VarBinding(selectedVarId, selectedParam.name, context);
+		result = selectedParam.bind(selectedVarId);
 		super.okPressed();
 	}
 
@@ -234,10 +190,9 @@ public class VarBindingDialog extends FormDialog {
 
 		@Override
 		public String getColumnText(Object obj, int col) {
-			if (obj instanceof ParameterRedef p) {
-				return p.name;
-			}
-			return "";
+			return obj instanceof BindableParam p
+				? p.name() + " (" + p.contextName() + ")"
+				: "";
 		}
 	}
 }

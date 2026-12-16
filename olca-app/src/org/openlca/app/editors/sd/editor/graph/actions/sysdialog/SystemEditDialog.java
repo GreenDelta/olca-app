@@ -1,10 +1,7 @@
 package org.openlca.app.editors.sd.editor.graph.actions.sysdialog;
 
 import org.eclipse.draw2d.geometry.Rectangle;
-import org.eclipse.jface.viewers.BaseLabelProvider;
-import org.eclipse.jface.viewers.ITableLabelProvider;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Shell;
@@ -20,19 +17,15 @@ import org.openlca.app.editors.sd.editor.graph.edit.SystemAddCmd;
 import org.openlca.app.editors.sd.editor.graph.edit.SystemUpdateCmd;
 import org.openlca.app.editors.sd.editor.graph.model.SystemNode;
 import org.openlca.app.rcp.images.Icon;
-import org.openlca.app.util.Actions;
 import org.openlca.app.util.MsgBox;
 import org.openlca.app.util.UI;
-import org.openlca.app.viewers.Viewers;
 import org.openlca.app.viewers.combo.AllocationCombo;
-import org.openlca.app.viewers.tables.Tables;
 import org.openlca.core.model.AllocationMethod;
 import org.openlca.core.model.Flow;
 import org.openlca.core.model.ProductSystem;
 import org.openlca.sd.model.Id;
 import org.openlca.sd.model.SdModel;
 import org.openlca.sd.model.SystemBinding;
-import org.openlca.sd.model.VarBinding;
 
 public class SystemEditDialog extends FormDialog {
 
@@ -100,7 +93,9 @@ public class SystemEditDialog extends FormDialog {
 		var tk = mForm.getToolkit();
 		var body = UI.dialogBody(mForm.getForm(), tk);
 		createRefAmountSection(body, tk);
-		createBindingsSection(body, tk);
+		new VarBindingTable(
+			working.varBindings(), () -> VarBindingDialog.create(model, working))
+			.render(body, tk);
 		mForm.getForm().reflow(true);
 	}
 
@@ -165,44 +160,6 @@ public class SystemEditDialog extends FormDialog {
 		allocationCombo.addSelectionChangedListener(working::setAllocation);
 	}
 
-	private void createBindingsSection(Composite body, FormToolkit tk) {
-		var section = UI.section(body, tk, "Parameter bindings");
-		UI.gridData(section, true, true);
-		var comp = UI.sectionClient(section, tk, 1);
-
-		var table = Tables.createViewer(comp, "Model variable", "Parameter");
-		Tables.bindColumnWidths2(table, 0.5, 0.5);
-		var gd = UI.gridData(table.getTable(), true, true);
-		gd.heightHint = 1;
-		gd.widthHint = 1;
-
-		table.setLabelProvider(new VarBindingLabel());
-		table.setInput(working.varBindings());
-
-		var onAdd = Actions.create(
-			"Add parameter binding",
-			Icon.ADD.descriptor(),
-			() -> VarBindingDialog.create(model, working)
-				.ifPresent(vb -> {
-					working.varBindings().add(vb);
-					table.setInput(working.varBindings());
-				}));
-
-		var onDel = Actions.create(
-			"Remove parameter binding",
-			Icon.DELETE.descriptor(),
-			() -> {
-				VarBinding vb = Viewers.getFirstSelected(table);
-				if (vb != null) {
-					working.varBindings().remove(vb);
-					table.setInput(working.varBindings());
-				}
-			});
-
-		Actions.bind(table, onAdd, onDel);
-		Actions.bind(section, onAdd, onDel);
-	}
-
 	@Override
 	protected void okPressed() {
 
@@ -234,25 +191,5 @@ public class SystemEditDialog extends FormDialog {
 			editor.exec(cmd);
 		}
 		super.okPressed();
-	}
-
-	private static class VarBindingLabel extends BaseLabelProvider
-		implements ITableLabelProvider {
-
-		@Override
-		public String getColumnText(Object obj, int col) {
-			if (!(obj instanceof VarBinding vb))
-				return "";
-			return switch (col) {
-				case 0 -> vb.varId() != null ? vb.varId().label() : "";
-				case 1 -> vb.parameter() != null ? vb.parameter() : "";
-				default -> "";
-			};
-		}
-
-		@Override
-		public Image getColumnImage(Object obj, int col) {
-			return Icon.FORMULA.get();
-		}
 	}
 }
