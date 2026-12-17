@@ -13,13 +13,20 @@ import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.ui.forms.widgets.FormToolkit;
+import org.openlca.app.App;
 import org.openlca.app.M;
+import org.openlca.app.db.Database;
 import org.openlca.app.rcp.images.Icon;
+import org.openlca.app.rcp.images.Images;
 import org.openlca.app.util.Actions;
 import org.openlca.app.util.Colors;
+import org.openlca.app.util.MsgBox;
 import org.openlca.app.util.UI;
 import org.openlca.app.viewers.Viewers;
 import org.openlca.app.viewers.tables.Tables;
+import org.openlca.core.database.ParameterDao;
+import org.openlca.core.model.ModelType;
+import org.openlca.core.model.descriptors.RootDescriptor;
 import org.openlca.sd.model.VarBinding;
 
 /// A section with a table for editing a list of parameter bindings. The given
@@ -71,7 +78,9 @@ public class VarBindingTable {
 			"Add parameter binding", Icon.ADD.descriptor(), this::add);
 		var onDel = Actions.create(
 			"Remove parameter binding", Icon.DELETE.descriptor(), this::delete);
-		Actions.bind(table, onAdd, onDel);
+		var onOpen = Actions.create(
+			"Open parameter", Icon.FOLDER_OPEN.descriptor(), this::open);
+		Actions.bind(table, onAdd, onDel, onOpen);
 		Actions.bind(section, onAdd, onDel);
 		return this;
 	}
@@ -97,6 +106,43 @@ public class VarBindingTable {
 		fireChanged();
 	}
 
+	/// Opens the editor of the global parameter or, if the parameter is defined
+	/// in a process or impact category, the editor of that context.
+	private void open() {
+		VarBinding binding = Viewers.getFirstSelected(table);
+		if (binding == null)
+			return;
+		var d = binding.isGlobal()
+			? globalOf(binding)
+			: contextOf(binding);
+		if (d == null) {
+			MsgBox.info("Parameter not found",
+				"The parameter or its context does not exist in the database.");
+			return;
+		}
+		App.open(d);
+	}
+
+	private RootDescriptor globalOf(VarBinding binding) {
+		var name = binding.parameter();
+		if (name == null)
+			return null;
+		return new ParameterDao(Database.get())
+			.getGlobalDescriptors()
+			.stream()
+			.filter(d -> d.name != null
+				&& d.name.strip().equalsIgnoreCase(name.strip()))
+			.findFirst()
+			.orElse(null);
+	}
+
+	private RootDescriptor contextOf(VarBinding binding) {
+		var ref = binding.context();
+		return ref.type() != null
+			? Database.get().getDescriptor(ref.type().getModelClass(), ref.refId())
+			: null;
+	}
+
 	private void fireChanged() {
 		refresh();
 		if (onChange != null) {
@@ -118,12 +164,12 @@ public class VarBindingTable {
 			return switch (col) {
 				case 0 -> vb.varId() != null ? vb.varId().label() : "";
 				case 1 -> vb.parameter() != null ? vb.parameter() : "";
-				case 2 -> contextOf(vb);
+				case 2 -> contextLabelOf(vb);
 				default -> "";
 			};
 		}
 
-		private String contextOf(VarBinding vb) {
+		private String contextLabelOf(VarBinding vb) {
 			if (vb.context() == null)
 				return M.GlobalParameter;
 			var name = vb.context().name() != null
@@ -136,7 +182,13 @@ public class VarBindingTable {
 
 		@Override
 		public Image getColumnImage(Object obj, int col) {
-			return col < 2 ? Icon.FORMULA.get() : null;
+			if (!(obj instanceof VarBinding vb))
+				return null;
+			if (col != 2)
+				return Icon.FORMULA.get();
+			return vb.isGlobal()
+				? Images.get(ModelType.PARAMETER)
+				: Images.get(vb.context().type());
 		}
 
 		@Override
