@@ -22,6 +22,7 @@ import org.openlca.app.editors.sd.editor.SdModelEditor;
 import org.openlca.app.editors.sd.editor.graph.actions.EditAction;
 import org.openlca.app.editors.sd.editor.graph.actions.SystemAddAction;
 import org.openlca.app.editors.sd.editor.graph.actions.VarAddAction;
+import org.openlca.app.editors.sd.editor.graph.actions.VarDuplicateAction;
 import org.openlca.app.editors.sd.editor.graph.edit.PartFactory;
 import org.openlca.app.editors.sd.editor.graph.model.SdGraph;
 
@@ -91,6 +92,7 @@ public class SdGraphEditor extends GraphicalEditor {
 
 		var menu = new ContextMenu(viewer, getActionRegistry());
 		viewer.setContextMenu(menu);
+		viewer.setKeyHandler(new GraphKeyHandler(getActionRegistry()));
 	}
 
 	@Override
@@ -103,6 +105,9 @@ public class SdGraphEditor extends GraphicalEditor {
 
 		getSelectionActions().add(EditAction.ID);
 		registry.registerAction(new EditAction(this));
+
+		getSelectionActions().add(VarDuplicateAction.ID);
+		registry.registerAction(new VarDuplicateAction(this));
 
 		registry.registerAction(new SystemAddAction(this));
 	}

@@ -31,7 +31,7 @@ public class VarEditDialog extends FormDialog {
 	private final SdGraphEditor editor;
 	private final Var variable;
 	private final Var origin;
-	private final Point location;
+	private final Rectangle bounds;
 
 	private Text nameText;
 	private Text unitText;
@@ -47,25 +47,39 @@ public class VarEditDialog extends FormDialog {
 	public static void create(
 		SdGraphEditor editor, Var variable, Point location
 	) {
-		if (editor == null || variable == null) return;
-		var point = location != null ? location : new Point(250, 250);
-		new VarEditDialog(editor, variable, point).open();
+		var p = location != null ? location : new Point(250, 250);
+		create(editor, variable, new Rectangle(p.x - 50, p.y - 25, 80, 50));
 	}
 
+	/// Opens the dialog for a new variable, which can be already filled with
+	/// data. It is added to the model with the given bounds when the dialog is
+	/// confirmed.
+	public static void create(
+		SdGraphEditor editor, Var variable, Rectangle bounds
+	) {
+		if (editor == null || variable == null || bounds == null) return;
+		new VarEditDialog(editor, variable, bounds).open();
+	}
+
+	// Creates the dialog for an existing variable
 	private VarEditDialog(SdGraphEditor editor, Var origin) {
 		super(UI.shell());
 		this.editor = editor;
 		this.variable = origin.freshCopy();
 		this.origin = origin;
-		this.location = null;
+		this.bounds = null;
 	}
 
-	private VarEditDialog(SdGraphEditor editor, Var variable, Point location) {
+	// Creates the dialog for a new variable.
+	private VarEditDialog(
+		SdGraphEditor editor, Var variable, Rectangle bounds
+	) {
 		super(UI.shell());
 		this.editor = editor;
 		this.variable = variable;
 		this.origin = null;
-		this.location = location;
+		this.bounds = bounds;
+		this.dirty = true; // because it is a new var
 	}
 
 	@Override
@@ -169,7 +183,7 @@ public class VarEditDialog extends FormDialog {
 
 		if (origin == null) {
 			var node = new VarNode(variable, editor.graph().model());
-			node.moveTo(new Rectangle(location.x - 50, location.y - 25, 80, 50));
+			node.moveTo(bounds);
 			var cmd = new VarAddCmd(editor.graph(), node);
 			editor.exec(cmd);
 		} else {

@@ -10,6 +10,7 @@ import org.openlca.app.M;
 import org.openlca.app.editors.sd.editor.graph.actions.EditAction;
 import org.openlca.app.editors.sd.editor.graph.actions.SystemAddAction;
 import org.openlca.app.editors.sd.editor.graph.actions.VarAddAction;
+import org.openlca.app.editors.sd.editor.graph.actions.VarDuplicateAction;
 import org.openlca.app.rcp.images.Icon;
 
 class ContextMenu extends ContextMenuProvider {
@@ -40,6 +41,11 @@ class ContextMenu extends ContextMenuProvider {
 		var edit = actions.getAction(EditAction.ID);
 		if (edit != null) {
 			menu.add(edit);
+		}
+
+		var duplicate = actions.getAction(VarDuplicateAction.ID);
+		if (duplicate != null) {
+			menu.add(duplicate);
 		}
 
 		var delete = actions.getAction(ActionFactory.DELETE.getId());
