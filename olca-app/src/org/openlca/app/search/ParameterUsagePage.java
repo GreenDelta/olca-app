@@ -103,6 +103,10 @@ public class ParameterUsagePage extends SimpleFormEditor {
 			var form = UI.header(mform, M.Usage + " - " + tree.param);
 			var tk = mform.getToolkit();
 			var body = UI.body(form, tk);
+			if (tree.isEmpty()) {
+				UI.label(body, tk, M.ParameterNotUsed);
+				return;
+			}
 			ParameterUsageView.show(body, tree);
 		}
 	}

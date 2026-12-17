@@ -4,12 +4,14 @@ import java.util.List;
 
 import org.eclipse.jface.action.Action;
 import org.openlca.app.M;
+import org.openlca.app.db.Database;
 import org.openlca.app.navigation.elements.INavigationElement;
 import org.openlca.app.navigation.elements.ModelElement;
 import org.openlca.app.rcp.images.Icon;
 import org.openlca.app.search.ParameterUsagePage;
 import org.openlca.app.search.SearchPage;
 import org.openlca.core.model.ModelType;
+import org.openlca.core.model.Parameter;
 import org.openlca.core.model.descriptors.RootDescriptor;
 
 /**
@@ -32,7 +34,7 @@ class OpenUsageAction extends Action implements INavigationAction {
 	public boolean accept(List<INavigationElement<?>> selection) {
 		if (selection.size() != 1)
 			return false;
-		var first = selection.get(0);
+		var first = selection.getFirst();
 		if (!(first instanceof ModelElement e))
 			return false;
 		var d = e.getContent();
@@ -47,7 +49,9 @@ class OpenUsageAction extends Action implements INavigationAction {
 		if (descriptor == null)
 			return;
 		if (descriptor.type == ModelType.PARAMETER) {
-			ParameterUsagePage.show(descriptor.name);
+			// parameters in the navigation are always global parameters
+			var param = Database.get().get(Parameter.class, descriptor.id);
+			ParameterUsagePage.show(param);
 		} else {
 			SearchPage.forUsage(descriptor);
 		}

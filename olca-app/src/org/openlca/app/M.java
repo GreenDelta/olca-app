@@ -1195,6 +1195,7 @@ public class M extends NLS {
 	public static String ParameterCannotBeGlobalErr;
 	public static String ParameterDefinition;
 	public static String ParameterDescriptionTable;
+	public static String ParameterNotUsed;
 	public static String ParameterNotUsedSafeToRename;
 	public static String ParameterRedefinition;
 	public static String ParameterScope;
