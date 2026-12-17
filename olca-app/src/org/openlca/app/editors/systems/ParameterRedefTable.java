@@ -37,6 +37,7 @@ import org.openlca.core.database.EntityCache;
 import org.openlca.core.database.ParameterDao;
 import org.openlca.core.model.ImpactCategory;
 import org.openlca.core.model.ModelType;
+import org.openlca.core.model.Parameter;
 import org.openlca.core.model.ParameterRedef;
 import org.openlca.core.model.Process;
 import org.openlca.core.model.Uncertainty;
@@ -119,7 +120,7 @@ class ParameterRedefTable {
 		var usage = Actions.create(M.Usage, Icon.LINK.descriptor(), () -> {
 			ParameterRedef redef = Viewers.getFirstSelected(table);
 			if (redef != null) {
-				ParameterUsagePage.show(redef.name);
+				showUsage(redef);
 			}
 		});
 
@@ -162,6 +163,26 @@ class ParameterRedefTable {
 						.ifPresent(App::open);
 			}
 		});
+	}
+
+	/// Shows the usages of the parameter that is redefined by the given
+	/// redefinition: the local parameter of the respective process or impact
+	/// category, or the global parameter if there is no context.
+	private void showUsage(ParameterRedef redef) {
+		var owner = redef.contextType != null
+				? getContext(redef)
+				: null;
+		if (owner == null && redef.contextId != null) {
+			// the context does not exist anymore; do not handle this
+			// as a global parameter but search by name instead
+			ParameterUsagePage.show(redef.name);
+			return;
+		}
+		// the search only needs the name and context of the parameter; so
+		// this also works when the original parameter was deleted
+		var param = new Parameter();
+		param.name = redef.name;
+		ParameterUsagePage.show(param, owner);
 	}
 
 	private void add() {
@@ -270,7 +291,7 @@ class ParameterRedefTable {
 
 	private static class ParameterComparator implements Comparator<ParameterRedef> {
 
-		private EntityCache cache = AppContext.getEntityCache();
+		private final EntityCache cache = AppContext.getEntityCache();
 
 		@Override
 		public int compare(ParameterRedef o1, ParameterRedef o2) {

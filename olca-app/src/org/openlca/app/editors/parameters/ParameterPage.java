@@ -105,7 +105,7 @@ public class ParameterPage<T extends ParameterizedEntity> extends ModelPage<T> {
 		var usage = Actions.create(M.Usage, Icon.LINK.descriptor(), () -> {
 			Parameter p = Viewers.getFirstSelected(table);
 			if (p != null) {
-				ParameterUsagePage.show(p.name);
+				ParameterUsagePage.show(p);
 			}
 		});
 		Actions.bind(table, copy, refresh, usage);

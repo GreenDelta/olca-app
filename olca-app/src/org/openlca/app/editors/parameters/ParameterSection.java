@@ -44,6 +44,7 @@ import org.openlca.core.model.Parameter;
 import org.openlca.core.model.ParameterScope;
 import org.openlca.core.model.ParameterizedEntity;
 import org.openlca.core.model.Uncertainty;
+import org.openlca.core.model.descriptors.Descriptor;
 import org.openlca.formula.Formulas;
 import org.openlca.util.Parameters;
 
@@ -142,7 +143,7 @@ public class ParameterSection {
 		var usage = Actions.create(M.Usage, Icon.LINK.descriptor(), () -> {
 			Parameter p = Viewers.getFirstSelected(table);
 			if (p != null) {
-				ParameterUsagePage.show(p.name);
+				ParameterUsagePage.show(p, Descriptor.of(entity()));
 			}
 		});
 		var toGlobal = new ConvertToGlobalAction();
