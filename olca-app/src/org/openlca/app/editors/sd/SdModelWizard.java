@@ -95,9 +95,12 @@ public class SdModelWizard extends FormDialog {
 		UI.label(comp, tk, M.ImpactAssessmentMethod);
 		var methodCombo = new ImpactMethodViewer(comp);
 		UI.gridData(methodCombo.getControl(), true, false).widthHint = 1;
+		methodCombo.setNullText(M.NoneHyphen);
+		methodCombo.setNullable(true);
 		methodCombo.setInput(db);
-		methodCombo.addSelectionChangedListener(
-			d -> model.lca().impactMethod(EntityRef.of(d)));
+		methodCombo.selectFirst();
+		methodCombo.addSelectionChangedListener(d ->
+			model.lca().impactMethod(d != null ? EntityRef.of(d) : null));
 	}
 
 	private void validate() {

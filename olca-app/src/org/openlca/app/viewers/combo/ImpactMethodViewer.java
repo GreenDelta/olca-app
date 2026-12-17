@@ -13,6 +13,7 @@ import org.openlca.app.db.Database;
 import org.openlca.app.rcp.images.Images;
 import org.openlca.app.util.ErrorReporter;
 import org.openlca.app.util.Labels;
+import org.openlca.app.viewers.AbstractViewer;
 import org.openlca.commons.Strings;
 import org.openlca.core.database.IDatabase;
 import org.openlca.core.database.ImpactMethodDao;
@@ -107,6 +108,8 @@ public class ImpactMethodViewer extends
 
 		@Override
 		public String getColumnText(Object o, int col) {
+			if (o instanceof AbstractViewer.Null)
+				return col == 0 ? o.toString() : null;
 			if (!(o instanceof ImpactMethodDescriptor method))
 				return null;
 			if (col == 0)

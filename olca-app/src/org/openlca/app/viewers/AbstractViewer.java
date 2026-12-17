@@ -45,23 +45,10 @@ public abstract class AbstractViewer<T, V extends StructuredViewer> implements
 	}
 
 	public void addSelectionChangedListener(Consumer<T> listener) {
-		if (this.listener.size() == 0) {
+		if (this.listener.isEmpty()) {
 			startListening();
 		}
 		this.listener.add(listener);
-	}
-
-	public void removeSelectionChangedListener(
-		Consumer<T> listener) {
-		this.listener.remove(listener);
-		if (this.listener.size() == 0) {
-			stopListening();
-		}
-	}
-
-	@SuppressWarnings("unchecked")
-	public Consumer<T>[] getSelectionChangedListeners() {
-		return listener.toArray(new Consumer[0]);
 	}
 
 	/**
@@ -79,7 +66,7 @@ public abstract class AbstractViewer<T, V extends StructuredViewer> implements
 		return nullable;
 	}
 
-	protected void setNullText(String nullText) {
+	public void setNullText(String nullText) {
 		this.nullText = nullText;
 	}
 
@@ -159,10 +146,6 @@ public abstract class AbstractViewer<T, V extends StructuredViewer> implements
 
 	private void startListening() {
 		viewer.addSelectionChangedListener(this);
-	}
-
-	private void stopListening() {
-		viewer.removeSelectionChangedListener(this);
 	}
 
 	protected class Null {

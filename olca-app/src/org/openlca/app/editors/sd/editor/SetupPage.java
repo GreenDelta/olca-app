@@ -185,6 +185,8 @@ class SetupPage extends FormPage {
 	private void createMethodCombo(Composite comp, FormToolkit tk) {
 		UI.label(comp, tk, M.ImpactAssessmentMethod);
 		var combo = new ImpactMethodViewer(comp);
+		combo.setNullText(M.NoneHyphen);
+		combo.setNullable(true);
 		var methods = new ImpactMethodDao(db)
 			.getDescriptors()
 			.stream()
@@ -192,7 +194,9 @@ class SetupPage extends FormPage {
 			.toList();
 		combo.setInput(methods);
 		var methodRef = model.lca().impactMethod();
-		if (methodRef != null) {
+		if (methodRef == null) {
+			combo.selectFirst();
+		} else {
 			methods.stream()
 				.filter(m -> methodRef.refId().equals(m.refId))
 				.findFirst()
