@@ -85,7 +85,7 @@ class EpdBuilder {
 		}
 
 		var resultCategory = categoryOf(ModelType.RESULT);
-		for (var group : system.analysisGroups) {
+		for (var group : ImpactGroupResult.usedGroupsOf(system, results)) {
 			var result = resultOf(group, resultCategory);
 			if (result == null)
 				continue;

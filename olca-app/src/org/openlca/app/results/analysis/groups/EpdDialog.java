@@ -44,6 +44,11 @@ class EpdDialog extends FormDialog {
 			MsgBox.error("Result is empty");
 			return;
 		}
+		if (ImpactGroupResult.usedGroupsOf(system, results).isEmpty()) {
+			MsgBox.error("No groups used",
+					"There is no process with an analysis group in the result.");
+			return;
+		}
 		new EpdDialog(editor, system, results).open();
 	}
 
@@ -132,7 +137,7 @@ class EpdDialog extends FormDialog {
 	}
 
 	private void updateResultNames(org.eclipse.swt.widgets.List resultList) {
-		var names = system.analysisGroups.stream()
+		var names = ImpactGroupResult.usedGroupsOf(system, results).stream()
 				.map(g -> name + " - " + g.name)
 				.toArray(String[]::new);
 		resultList.setItems(names);

@@ -7,6 +7,7 @@ import java.util.Map;
 
 import org.openlca.commons.Strings;
 import org.openlca.core.model.AnalysisGroup;
+import org.openlca.core.model.ProductSystem;
 import org.openlca.core.model.descriptors.ImpactDescriptor;
 import org.openlca.core.results.agroups.AnalysisGroupResult;
 
@@ -33,6 +34,17 @@ record ImpactGroupResult(
 			list.add(new ImpactGroupResult(i, values, max));
 		}
 		return list;
+	}
+
+	/// Returns the analysis groups that have a result, which can be also zero.
+	/// These are the groups with at least one process in the calculated system.
+	static List<AnalysisGroup> usedGroupsOf(
+			ProductSystem system, List<ImpactGroupResult> results
+	) {
+		return system.analysisGroups.stream()
+				.filter(g -> results.stream()
+						.anyMatch(r -> r.values().containsKey(g.name)))
+				.toList();
 	}
 
 	double restOf(List<AnalysisGroup> groups) {
